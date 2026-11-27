@@ -1,0 +1,328 @@
+/* Blackwindow6/linuxdo-wecom-ui · MIT © 2026 Richy · 0ba07ea
+   RAW_CSS: conversation rows (1197–1297), messages (1337–1450), and 5.x overrides.
+   Scope the port to the workbench and use its own palette and controls. */
+
+.workroom[data-layout="wecom"] .wecom-conv {
+  display: flex;
+  position: relative;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 62px;
+  gap: 10px;
+  padding: 8px 13px;
+  border: 0;
+  border-radius: 0;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background .15s;
+}
+
+.workroom[data-layout="wecom"] .channel-list {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.workroom[data-layout="wecom"] .channel-list > li {
+  min-width: 0;
+}
+
+.workroom[data-layout="wecom"] .wecom-conv:hover {
+  background: var(--hover);
+}
+
+.workroom[data-layout="wecom"] .wecom-conv:is(.active, .selected) {
+  background: color-mix(in srgb, var(--accent) 80%, var(--ink));
+  color: var(--accent-on, #fff);
+}
+
+.workroom[data-layout="wecom"] .wecom-conv-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--accent-muted);
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.workroom[data-layout="wecom"] .wecom-conv-avatar :is(.avatar, .channel-avatar, img) {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+  place-items: center;
+}
+
+.workroom[data-layout="wecom"] .wecom-conv-info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  gap: 4px;
+}
+
+.workroom[data-layout="wecom"] .wecom-conv-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  min-width: 0;
+  gap: 8px;
+}
+
+.workroom[data-layout="wecom"] .wecom-conv-title {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  gap: 6px;
+}
+
+.workroom[data-layout="wecom"] .wecom-conv-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workroom[data-layout="wecom"] .wecom-conv-time {
+  flex-shrink: 0;
+  color: var(--quiet);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.workroom[data-layout="wecom"] .wecom-conv-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  gap: 8px;
+}
+
+.workroom[data-layout="wecom"] .wecom-conv-msg {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--quiet);
+  font-size: 11px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.workroom[data-layout="wecom"] .wecom-conv:is(.active, .selected) :is(.wecom-conv-name, .wecom-conv-msg, .wecom-conv-time) {
+  color: var(--accent-on, #fff);
+}
+
+.workroom[data-layout="wecom"] .wecom-conv-badge {
+  min-width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  padding: 0 4px;
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+
+.workroom[data-layout="wecom"] .wecom-msg {
+  display: flex;
+  align-items: flex-start;
+  max-width: 82%;
+  gap: 9px;
+}
+
+.workroom[data-layout="wecom"] .wecom-msg-other { align-self: flex-start; }
+.workroom[data-layout="wecom"] .wecom-msg-me {
+  align-self: flex-end;
+  flex-direction: row-reverse;
+  margin-inline-start: auto;
+}
+
+.workroom[data-layout="wecom"] .wecom-msg-avatar {
+  display: flex;
+  width: 34px;
+  height: 34px;
+  overflow: hidden;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+}
+
+.workroom[data-layout="wecom"] .wecom-msg-avatar :is(.avatar, img) {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+.workroom[data-layout="wecom"] .wecom-msg-content {
+  display: flex;
+  position: relative;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.workroom[data-layout="wecom"] .wecom-msg-me .wecom-msg-content { align-items: flex-end; }
+
+.workroom[data-layout="wecom"] .wecom-msg-name {
+  max-width: 100%;
+  overflow: hidden;
+  margin-block-end: 4px;
+  color: var(--quiet);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workroom[data-layout="wecom"] .wecom-msg-me .wecom-msg-name { display: none; }
+
+.workroom[data-layout="wecom"] .wecom-msg-bubble {
+  --wecom-source-bubble: color-mix(in srgb, var(--panel) 72%, var(--line));
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px 11px;
+  border-radius: 5px;
+  background: var(--wecom-source-bubble);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.workroom[data-layout="wecom"] .wecom-msg-me .wecom-msg-bubble {
+  --wecom-source-bubble: var(--accent-muted);
+}
+
+.workroom[data-layout="wecom"] .wecom-msg-bubble::before {
+  position: absolute;
+  top: 12px;
+  inset-inline-end: 100%;
+  border-block: 5px solid transparent;
+  border-inline-end: 6px solid var(--wecom-source-bubble);
+  content: "";
+}
+
+.workroom[data-layout="wecom"] .wecom-msg-me .wecom-msg-bubble::before {
+  inset-inline: 100% auto;
+  border-inline-start: 6px solid var(--wecom-source-bubble);
+  border-inline-end: 0;
+}
+
+.workroom[data-layout="wecom"] .wecom-msg-bubble p { margin: 0 0 8px; }
+.workroom[data-layout="wecom"] .wecom-msg-bubble p:last-child { margin-bottom: 0; }
+.workroom[data-layout="wecom"] .wecom-msg-bubble blockquote {
+  margin: 0 0 8px;
+  padding: 4px 10px;
+  border-inline-start: 3px solid var(--accent);
+  border-radius: 0 6px 6px 0;
+  background: var(--accent-muted);
+}
+
+.workroom[data-layout="wecom"] .wecom-msg-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block-start: 4px;
+  color: var(--quiet);
+  font-size: 11px;
+}
+
+.workroom[data-layout="wecom"] .wecom-msg-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-block-start: 2px;
+}
+
+.workroom[data-layout="wecom"] .message-media.wecom-msg {
+  width: min(100%, 468px);
+  max-width: 100%;
+}
+
+.workroom[data-layout="wecom"] .message-media .wecom-msg-content {
+  flex: 1;
+}
+
+.workroom[data-layout="wecom"] .message-media .wecom-msg-bubble {
+  align-self: stretch;
+  padding: 0;
+}
+
+.workroom[data-layout="wecom"] .wecom-msg-bubble .media-card {
+  width: 100%;
+  margin-inline-start: 0;
+  border-radius: 5px;
+}
+
+.workroom[data-layout="wecom"] .wecom-msg-tools .message-thread-action {
+  width: auto;
+  max-width: none;
+  min-height: 24px;
+  margin-inline-start: 0;
+  white-space: nowrap;
+}
+
+.workroom[data-layout="wecom"] .wecom-msg-tools .message-thread-action svg {
+  flex-shrink: 0;
+}
+
+.workroom[data-layout="wecom"] .comment-entry.wecom-msg {
+  max-width: 100%;
+}
+
+.workroom[data-layout="wecom"] .comment-entry .wecom-msg-avatar {
+  width: 28px;
+  height: 28px;
+}
+
+.workroom[data-layout="wecom"] .comment-entry .wecom-msg-tools {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+.workroom[data-layout="wecom"] .wecom-msg-bubble img {
+  max-width: 100%;
+}
+
+@media (max-width: 620px) {
+  .workroom[data-layout="wecom"] .wecom-conv {
+    min-height: 39px;
+    gap: 5px;
+    padding: 4px 7px;
+  }
+
+  .workroom[data-layout="wecom"] .wecom-conv-avatar { width: 25px; height: 25px; }
+  .workroom[data-layout="wecom"] .wecom-conv-time,
+  .workroom[data-layout="wecom"] .wecom-conv-msg { display: none; }
+
+  .workroom[data-layout="wecom"] .wecom-conv-bottom {
+    position: absolute;
+    inset-block-start: 3px;
+    inset-inline-end: 2px;
+    pointer-events: none;
+  }
+
+  .workroom[data-layout="wecom"] .wecom-conv-badge { min-width: 14px; height: 14px; line-height: 14px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workroom[data-layout="wecom"] .wecom-conv { transition: none; }
+}

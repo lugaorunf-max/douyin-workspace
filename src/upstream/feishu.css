@@ -1,0 +1,307 @@
+/* Adapted from czm15053/linuxdo-idea-ui (MIT), commit adbc05c.
+ * x/src/styles/feishu.css.js: conversation and message rows
+ * x/src/styles/x-host.css.js: message heading and reply quote
+ */
+.workroom[data-layout="feishu"] {
+  --im-hover: var(--hover);
+  --im-active: var(--accent-muted);
+  --im-text: var(--ink);
+  --im-text-3: var(--quiet);
+  --im-danger: var(--danger, #ba425c);
+  --im-bubble-other: var(--bubble);
+}
+
+.workroom[data-layout="feishu"] .channel-list {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.workroom[data-layout="feishu"] .channel-list > li {
+  min-width: 0;
+}
+
+.workroom[data-layout="feishu"] .channel.im-conv {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+  min-height: 54px;
+  padding: 7px 10px;
+  border: 0;
+  text-align: start;
+  text-decoration: none;
+  transition: background 0.15s;
+}
+
+.workroom[data-layout="feishu"] .im-conv:hover {
+  background: var(--im-hover);
+}
+
+.workroom[data-layout="feishu"] .im-conv:is(.active, .selected) {
+  color: var(--im-text);
+  background: var(--im-active);
+}
+
+.workroom[data-layout="feishu"] .im-conv-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 37px;
+  height: 37px;
+  overflow: hidden;
+  border-radius: 50%;
+}
+
+.workroom[data-layout="feishu"] .im-conv-avatar .channel-avatar {
+  width: 100%;
+  height: 100%;
+}
+
+.workroom[data-layout="feishu"] .im-conv-info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.workroom[data-layout="feishu"] .im-conv-top,
+.workroom[data-layout="feishu"] .im-conv-bottom {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.workroom[data-layout="feishu"] .im-conv-name,
+.workroom[data-layout="feishu"] .im-conv-msg {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workroom[data-layout="feishu"] .im-conv-name {
+  color: var(--im-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.workroom[data-layout="feishu"] .im-conv-msg,
+.workroom[data-layout="feishu"] .im-conv-time {
+  color: var(--im-text-3);
+  font-size: 11px;
+}
+
+.workroom[data-layout="feishu"] .im-conv-time {
+  flex-shrink: 0;
+}
+
+.workroom[data-layout="feishu"] .im-conv-badge {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-start: 36px;
+  min-width: 17px;
+  padding: 0 4px;
+  border: 1px solid var(--panel);
+  border-radius: 9px;
+  background: var(--im-danger);
+  color: #fff;
+  font-size: 10px;
+  line-height: 15px;
+  text-align: center;
+}
+
+.workroom[data-layout="feishu"] .message-media.im-msg,
+.workroom[data-layout="feishu"] .im-msg-entry {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
+}
+
+.workroom[data-layout="feishu"] .message-media.im-msg {
+  align-self: start;
+  max-width: 100%;
+}
+
+.workroom[data-layout="feishu"] .im-msg-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  overflow: hidden;
+  border-radius: 50%;
+}
+
+.workroom[data-layout="feishu"] .comment-item .im-msg-avatar {
+  width: 26px;
+  height: 26px;
+}
+
+.workroom[data-layout="feishu"] .im-msg-avatar .avatar {
+  width: 100%;
+  height: 100%;
+}
+
+.workroom[data-layout="feishu"] .im-msg-content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.workroom[data-layout="feishu"] .message-media .im-msg-content {
+  width: min(calc(100% - 43px), 510px);
+}
+
+.workroom[data-layout="feishu"] .im-msg-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  margin-bottom: 4px;
+}
+
+.workroom[data-layout="feishu"] .im-msg-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--im-text);
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workroom[data-layout="feishu"] .im-msg-meta {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+  align-items: center;
+  color: var(--im-text-3);
+  font-size: 10px;
+}
+
+.workroom[data-layout="feishu"] .comment-item .im-msg-meta {
+  margin-top: 4px;
+}
+
+.workroom[data-layout="feishu"] .im-msg-other .im-msg-bubble {
+  min-width: 0;
+  max-width: 100%;
+  color: var(--im-text);
+  background: var(--im-bubble-other);
+  border-radius: 2px 8px 8px 8px;
+  overflow-wrap: anywhere;
+}
+
+.workroom[data-layout="feishu"] .message-media .im-msg-bubble {
+  width: min(100%, 332px);
+}
+
+.workroom[data-layout="feishu"] .message-media[data-inline-open] .im-msg-bubble {
+  width: min(100%, 440px);
+}
+
+.workroom[data-layout="feishu"] .message-media .im-msg-bubble .media-card,
+.workroom[data-layout="feishu"] .message-media .im-msg-bubble .video-inline-anchor {
+  width: 100%;
+  margin-inline-start: 0;
+}
+
+.workroom[data-layout="feishu"] .comment-item .im-msg-bubble {
+  padding: 6px 9px;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.workroom[data-layout="feishu"] .comment-item .im-msg-bubble p {
+  margin: 0;
+}
+
+.workroom[data-layout="feishu"] .im-msg-bubble blockquote {
+  margin: 0 0 7px;
+  padding: 4px 8px;
+  border-inline-start: 2px solid var(--accent);
+  border-radius: 0 5px 5px 0;
+  background: color-mix(in srgb, var(--accent) 7%, var(--panel));
+  color: var(--im-text-3);
+}
+
+.workroom[data-layout="feishu"] .im-reply-quote {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  line-height: 1.45;
+}
+
+.workroom[data-layout="feishu"] .im-reply-quote-tag {
+  flex: 0 0 auto;
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.workroom[data-layout="feishu"] .im-reply-quote-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.workroom[data-layout="feishu"] .im-quote-body {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.workroom[data-layout="feishu"] .im-msg-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.workroom[data-layout="feishu"] .im-msg-tools .message-thread-action {
+  max-width: none;
+  margin-inline-start: 0;
+  white-space: nowrap;
+}
+
+.workroom[data-layout="feishu"] .message-thread-action svg {
+  flex-shrink: 0;
+}
+
+@media (max-width: 620px) {
+  .workroom[data-layout="feishu"] .channel.im-conv {
+    width: auto;
+    min-height: 35px;
+    margin-inline: 0;
+    padding: 3px 6px;
+  }
+
+  .workroom[data-layout="feishu"] .im-conv-avatar {
+    width: 24px;
+    height: 24px;
+  }
+
+  .workroom[data-layout="feishu"] .im-conv-time,
+  .workroom[data-layout="feishu"] .im-conv-msg {
+    display: none;
+  }
+
+  .workroom[data-layout="feishu"] .im-conv-badge {
+    inset-block-start: 0;
+    inset-inline-start: 22px;
+  }
+}

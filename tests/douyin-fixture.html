@@ -1,0 +1,731 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>抖音精选电脑版</title>
+    <style>
+      body { margin: 0; background: #17171c; color: #f5f5f6; font: 16px system-ui; }
+      body a { color: inherit; }
+      #douyin-navigation { position: fixed; inset: 0 auto 0 0; width: 122px; display: grid;
+        align-content: start; gap: 18px; padding: 24px 20px; background: #20202a; }
+      #douyin-right-container { margin-left: 162px; }
+      #douyin-header { padding: 20px; min-height: 60px; }
+      #fixture-page { padding: 0 20px; }
+      [role=tablist] { display: flex; gap: 18px; padding-block: 10px; }
+      [role=tabpanel], [data-e2e=search-result-list] { height: calc(100vh - 140px); overflow: auto; }
+      [data-e2e=video-card] { display: grid; grid-template-columns: 175px 1fr; gap: 10px 20px;
+        min-height: 130px; align-items: center; width: min(670px, 95%); margin-block: 12px;
+        background: #25252e; color: #fff; text-decoration: none; }
+      [data-e2e=video-card] > img { grid-row: span 3; width: 175px; height: 100px; }
+      [data-e2e=video-card] > strong { align-self: end; }
+      [data-e2e=video-card] > span:last-child { align-self: start; }
+      [data-e2e=video-detail] { position: fixed; inset: 5vh 8vw; z-index: 500;
+        display: grid; grid-template-columns: 2fr 1fr; grid-template-rows: auto 1fr;
+        background: #14141b; color: #fff; border: 1px solid #3d3e49; }
+      .fixture-detail-controls { grid-column: 1 / -1; padding: 10px; }
+      .xgplayer { display: grid; align-content: center; width: 100%; height: 100%; min-height: 200px;
+        overflow: hidden; background: #121217; }
+      .xgplayer video { display: block; width: 100%; height: 100%; min-height: 100px; }
+      #videoSideCard { overflow: auto; padding: 12px; }
+      [data-e2e=comment-item] { margin: 12px 0; }
+      [data-e2e=comment-item] [data-e2e=comment-item] { margin-left: 24px; }
+      [data-e2e=feed-active-video] { position: relative; max-width: 680px; height: 440px; }
+      .fixture-current-details { position: absolute; bottom: 50px; left: 12px; }
+      .fixture-current-actions { position: absolute; bottom: 12px; right: 12px; }
+      .fixture-bottom-marker { height: 1px; }
+      [data-fixture-compact-player] { position: relative; display: block; }
+      [data-fixture-compact-player] xg-video-container { position: absolute; inset: 0; display: block; }
+      .fixture-native-chrome { position: absolute; z-index: 30; padding: 8px; background: #2d2d39; }
+      .fixture-native-chrome[data-fixture-player-overlay="title"] { inset: 0 0 auto; }
+      .fixture-native-chrome[data-fixture-player-overlay="share"] { inset: 25px auto auto 20%; }
+      .fixture-native-chrome[data-fixture-player-overlay="toolbar"] { inset: 30px 0 45px auto; }
+      .fixture-native-chrome[data-fixture-player-overlay="caption"] { inset: auto auto 40px 8px; }
+      [data-fixture-native-bottom] { position: absolute; inset: auto 0 0; z-index: 4; display: flex; gap: 12px; height: 36px; align-items: center; padding: 0 12px; background: #17171f; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <div id="dark">
+        <nav id="douyin-navigation" aria-label="抖音导航" data-e2e="douyin-navigation">
+          <a href="/jingxuan?from_nav=1" aria-label="精选">精选</a>
+          <a href="/?recommend=1&amp;from_nav=1" aria-label="推荐">推荐</a>
+          <a href="/follow?from_nav=1" aria-label="关注">关注</a>
+        </nav>
+        <div id="douyin-right-container">
+          <div id="douyin-header">
+            <form id="native-search" role="search" action="/search/">
+              <input name="query" aria-label="抖音原生搜索" data-e2e="searchbar-input" placeholder="搜索抖音">
+              <button type="submit" data-e2e="searchbar-button">搜索</button>
+            </form>
+            <button type="button" id="fixture-login" hidden>登录</button>
+          </div>
+          <main id="fixture-page"></main>
+        </div>
+        <div id="fixture-overlay"></div>
+      </div>
+    </div>
+    <script>
+      (() => {
+        const page = document.getElementById('fixture-page');
+        const overlay = document.getElementById('fixture-overlay');
+        const flags = new URLSearchParams(window.top === window ? location.search : window.top.location.search);
+        const variant = flags.get('fixture');
+        const guest = variant === 'guest';
+        const interruptedDraft = variant === 'inline-draft-interrupt';
+        const delayedReply = variant === 'delayed-collapsed-reply';
+        const inlineReply = variant === 'inline-reply' || interruptedDraft || delayedReply;
+        const plainVideoLink = variant === 'plain-video-link' || interruptedDraft;
+        let draftClosed = false;
+        const quotedReply = ['quoted-reply', 'quoted-reply-mismatch'].includes(variant);
+        const richEditor = variant === 'rich' || variant === 'plain-video-link' || quotedReply;
+        const lateDetail = variant === 'late-detail';
+        const innerExpansion = variant === 'inner-expansion';
+        const compactPlayer = variant === 'compact-player' || flags.get('native-player') === 'compact';
+        document.getElementById('fixture-login').hidden = !guest;
+
+        function setFixtureFullscreen(element) {
+          let target = element;
+          for (let view = window; ; view = view.parent) {
+            const current = target;
+            Object.defineProperty(view.document, 'fullscreenElement', { configurable: true, get: () => current });
+            view.document.exitFullscreen = async () => setFixtureFullscreen(null);
+            view.document.dispatchEvent(new view.Event('fullscreenchange'));
+            if (view === view.parent) break;
+            if (target) target = view.frameElement;
+          }
+        }
+        if (variant === 'overlap') {
+          // Headless Chrome may decline the OS fullscreen transition. Model its
+          // document event so the test can verify the user's click and restore.
+          setFixtureFullscreen(null);
+        }
+
+        let category = 'all';
+        let recommendIndex = 0;
+        let currentItem = null;
+        let paginationBatches = 0;
+        let replyTarget = null;
+        let observer;
+        let mediaSequence = 0;
+        let playRequests = 0;
+        const submissions = [];
+
+        const data = (id, title, author, duration = '00:28', kind = 'video') => ({ id, title, author, duration, kind });
+        const entries = {
+          all: [
+            data('7420000000000000001', '社区图书馆的周末', '山雀观察员'),
+            data('7420000000000000002', '一把木椅的翻新过程', '木工周记', '01:06'),
+            data('7420000000000000003', '巷口的蓝色门窗', '街巷记录', '', 'note'),
+            data('7420000000000000004', '雨过之后的屋顶', '杭州散步团', '02:04'),
+            data('7420000000000000005', '旧街散步实录', '城市散步员', '00:57'),
+          ],
+          music: [
+            data('7420000000000000011', '琴房排练室的即兴合奏', '音乐实验室', '02:16'),
+            data('7420000000000000012', '爵士鼓的第一课', '教室声场', '01:05'),
+            data('7420000000000000013', '夜晚的弦乐四重奏', '弦乐一组', '02:32'),
+            data('7420000000000000014', '录音棚里的钢琴', '节拍日志', '02:13'),
+            data('7420000000000000015', '电台的周末选曲', '电波记录', '01:50'),
+            ...Array.from({ length: 10 }, (_, index) =>
+              data(String(7420000000000000110n + BigInt(index)), `音乐练习片段 ${index + 1}`, '音乐实验室')),
+          ],
+          knowledge: [
+            data('7420000000000000021', '为什么落叶会变色', '野外笔记', '01:48'),
+            data('7420000000000000022', '图书馆的书怎么排架', '知识错题本', '01:03'),
+            data('7420000000000000023', '窗外飞过的鸟', '候鸟中心', '00:54'),
+            data('7420000000000000024', '火车为什么要撒沙', '铁路档案', '01:18'),
+            data('7420000000000000025', '夏天的雨是怎么来的', '气象教室', '02:08'),
+          ],
+          follow: [data('7420000000000000031', '今天的新作品', '定格工作室')],
+          recommend: [
+            data('7420000000000000041', '城南黄昏散步', '胶片记录', '00:55'),
+            data('7420000000000000042', '旧相机的第一次拍摄', '西窗相馆', '02:12'),
+            data('7420000000000000043', '早餐铺里的三分钟', '早市日报', '03:00'),
+          ],
+        };
+        const channels = [
+          { id: 'all', tab: '0', path: '/jingxuan', title: '全部' },
+          { id: 'music', tab: '300209', path: '/jingxuan/music', title: '音乐' },
+          { id: 'knowledge', tab: '300208', path: '/jingxuan/knowledge', title: '知识' },
+        ];
+        const publication = {
+          [entries.all[0].id]: { datetime: '2026-11-18T11:29:00+08:00' },
+          [entries.all[1].id]: { label: '2小时前' },
+          [entries.all[3].id]: {},
+          [entries.all[4].id]: { adjacent: '· 6天前' },
+          [entries.music[0].id]: { label: '11月19日' },
+        };
+        function make(tag, attrs = {}, text = '') {
+          const el = document.createElement(tag);
+          for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, value);
+          if (text) el.textContent = text;
+          return el;
+        }
+
+        function cover(index) {
+          return `/fixture-cover/${index % 3}.svg`;
+        }
+
+        function createSilentRecording() {
+          const sampleRate = 8000;
+          const bytes = new ArrayBuffer(44 + sampleRate * 90 * 2);
+          const view = new DataView(bytes);
+          const header = (offset, label) => [...label].forEach((c, i) => view.setUint8(offset + i, c.charCodeAt(0)));
+          header(0, 'RIFF');
+          view.setUint32(4, bytes.byteLength - 8, true);
+          header(8, 'WAVEfmt ');
+          view.setUint32(16, 16, true);
+          view.setUint16(20, 1, true);
+          view.setUint16(22, 1, true);
+          view.setUint32(24, sampleRate, true);
+          view.setUint32(28, sampleRate * 2, true);
+          view.setUint16(32, 2, true);
+          view.setUint16(34, 16, true);
+          header(36, 'data');
+          view.setUint32(40, bytes.byteLength - 44, true);
+          return URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }));
+        }
+
+        const recording = createSilentRecording();
+
+        function openMedia(item) {
+          const url = new URL(location.href);
+          url.searchParams.set('modal_id', item.id);
+          history.pushState({}, '', url);
+          showDetail(item);
+        }
+
+        function mediaCard(item, index) {
+          const path = `/${item.kind}/${item.id}`;
+          const card = make('a', { 'data-e2e': 'video-card', 'data-aweme-id': item.id, href: path });
+          if (plainVideoLink) card.target = '_blank';
+          const published = variant === 'native-times' ? publication[item.id] : undefined;
+          card.append(
+            make('img', { alt: item.title, src: cover(index) }),
+            make('strong', { 'data-e2e': 'video-desc' }, item.title),
+            make('span', { 'data-e2e': 'video-author' }, published ? `@ ${item.author}` : `@ ${item.author} · 昨天`),
+          );
+          if (published?.adjacent) card.append(make('span', {}, published.adjacent));
+          card.append(make('span', { 'data-e2e': 'video-duration' }, item.duration));
+          if (published?.datetime) card.append(make('time', { datetime: published.datetime }));
+          if (published?.label) card.append(make('span', { 'data-e2e': 'video-publish-time' }, published.label));
+          if (published) card.append(make('span', { 'aria-label': '点赞' }, '6824'));
+          if (!plainVideoLink) card.addEventListener('click', (event) => {
+            event.preventDefault();
+            openMedia(item);
+          });
+          return card;
+        }
+
+        function list(container, items) {
+          const cards = make('div', { 'data-e2e': 'scroll-list' });
+          cards.append(...items.map(mediaCard));
+          if (variant === 'multi-page-feed') {
+            const scrollContent = make('div', { class: 'jingxuan-scroll-element' });
+            const footer = make('div');
+            const more = make('button', { type: 'button' }, '加载更多');
+            const retry = make('span', {}, '刷新');
+            let needsRetry = true;
+            const load = () => {
+              if (needsRetry) {
+                needsRetry = false;
+                footer.textContent = '正在加载…';
+                setTimeout(() => footer.replaceChildren('服务超时，重新', retry, '拉取数据'), 700);
+                return;
+              }
+              paginationBatches += 1;
+              const id = String(7420000000000001000n + BigInt(paginationBatches));
+              cards.append(mediaCard(data(id, `精选追加第 ${paginationBatches} 批`, '连续更新'), items.length + paginationBatches));
+              if (paginationBatches >= 3) footer.textContent = '没有更多了';
+              else footer.replaceChildren(more);
+            };
+            more.addEventListener('click', load);
+            retry.addEventListener('click', load);
+            footer.append(more);
+            scrollContent.append(cards, footer);
+            container.append(scrollContent);
+            return;
+          }
+          const more = make('button', { type: 'button', 'data-e2e': 'load-more' }, '加载更多');
+          const marker = make('div', { class: 'fixture-bottom-marker' });
+          const next = () => {
+            if (!more.isConnected || !container.isConnected) return;
+            const nextTitle = category === 'music' ? '深夜电台合辑' : '下翻加载出的片段';
+            const nextId = category === 'music' ? '7420000000000000019' : '7420000000000000029';
+            paginationBatches += 1;
+            cards.append(mediaCard(data(nextId, nextTitle, '触底载入排练室'), items.length));
+            more.remove();
+            marker.remove();
+            observer?.disconnect();
+          };
+          more.addEventListener('click', next);
+          container.addEventListener('scroll', () => {
+            if (container.scrollHeight - container.scrollTop - container.clientHeight < 50) next();
+          });
+          observer = new IntersectionObserver(([entry]) => {
+            if (entry.isIntersecting && container.scrollTop > 0) next();
+          }, { root: container });
+          container.append(cards, more, marker);
+          observer.observe(marker);
+        }
+
+        function showCurated() {
+          const active = channels.find((c) => c.path === location.pathname) || channels[0];
+          category = active.id;
+          const tablist = make('div', { role: 'tablist', 'aria-label': '精选分类' });
+          for (const channel of channels) {
+            const tab = make('button', {
+              type: 'button', role: 'tab', id: `semiTab${channel.tab}`,
+              'aria-controls': `semiTabPanel${channel.tab}`,
+              'aria-selected': String(channel === active),
+            }, channel.title);
+            tab.addEventListener('click', () => go(channel.path));
+            tablist.append(tab);
+          }
+          const series = make('div', {
+            role: 'tabpanel', id: `semiTabPanel${active.tab}`, 'aria-labelledby': `semiTab${active.tab}`,
+          });
+          page.append(tablist, series);
+          list(series, entries[category]);
+        }
+
+        function showSearch() {
+          const query = decodeURIComponent(location.pathname.slice('/search/'.length));
+          const results = make('div', { 'data-e2e': 'search-result-list', class: 'search-horizontal-new-layout' });
+          const result = data('7420000000000000051', `搜索结果 ${query}`, '搜索结果作者', '03:01');
+          page.append(results);
+          list(results, [result]);
+        }
+
+        function createPlayer(item, parent) {
+          const player = make('div', { class: 'xgplayer', 'data-e2e': 'player-container' });
+          if (item.kind === 'note') {
+            const gallery = make('div', { 'data-e2e': 'photo-player' });
+            gallery.append(
+              make('img', { alt: '蓝门的第一张图', src: cover(0), width: '160', height: '90' }),
+              make('img', { alt: '蓝门的第二张图', src: cover(1), width: '160', height: '90' }),
+            );
+            player.append(gallery);
+          } else {
+            const video = make('video', { controls: '', preload: 'auto', 'data-fixture-media': ++mediaSequence });
+            video.muted = true;
+            if (variant === 'stalled-inline' && window.top !== window && !sessionStorage.getItem('fixture-inline-attempt')) {
+              sessionStorage.setItem('fixture-inline-attempt', '1');
+            } else video.src = recording;
+            video.addEventListener('play', () => { playRequests += 1; });
+            if (compactPlayer) {
+              player.classList.add('basePlayerContainer');
+              player.setAttribute('data-fixture-compact-player', '');
+              video.removeAttribute('controls');
+              const surface = make('xg-video-container', { class: 'xg-video-container' });
+              surface.append(video);
+              const nativeChrome = (tag, name, className, attributes, text) => make(tag, {
+                class: `fixture-native-chrome ${className}`, 'data-fixture-player-overlay': name, ...attributes,
+              }, text);
+              const title = nativeChrome('xg-top-bar', 'title', 'xg-top-bar', {}, '抖音原站浮层标题');
+              const share = nativeChrome('div', 'share', 'share-popup', { 'data-e2e': 'video-share-container' }, '复制链接');
+              const toolbar = nativeChrome('div', 'toolbar', 'video-actions', { id: 'videoSideBar' }, '点赞 分享 听抖音');
+              const caption = nativeChrome('div', 'caption', '', { id: 'video-info-wrap' }, '作者声明：视频说明');
+              const controls = make('xg-controls', { class: 'xgplayer-controls', 'data-fixture-native-bottom': '' });
+              const play = make('button', { type: 'button', 'aria-label': '播放或暂停' }, '播放');
+              play.addEventListener('click', () => {
+                if (video.paused) void video.play();
+                else video.pause();
+              });
+              const fullscreen = make('button', { type: 'button', class: 'xgplayer-fullscreen' }, '全屏');
+              if (variant === 'overlap') player.requestFullscreen = async () => setFixtureFullscreen(player);
+              fullscreen.addEventListener('click', () => {
+                if (document.fullscreenElement) void document.exitFullscreen();
+                else void player.requestFullscreen();
+              });
+              controls.append(play, make('button', { type: 'button' }, '弹幕'),
+                make('button', { type: 'button' }, '设置'), make('button', { type: 'button' }, '静音'),
+                fullscreen);
+              player.append(surface, title, share, toolbar, caption, controls);
+              if (variant === 'placeholder-player' && window.top !== window) {
+                const placeholder = make('div', { class: 'basePlayerContainer' });
+                placeholder.append(make('video'));
+                parent.append(placeholder);
+              }
+            } else {
+              player.append(video);
+            }
+          }
+          parent.append(player);
+          return player;
+        }
+
+        function showRecommendation() {
+          const item = entries.recommend[recommendIndex];
+          currentItem = item;
+          const wrapper = make('div', { class: 'page-recommend-container' });
+          const current = make('article', { 'data-e2e': 'feed-active-video', 'data-aweme-id': item.id });
+          createPlayer(item, current);
+          const text = make('div', { class: 'fixture-current-details' });
+          text.append(
+            make('strong', { 'data-e2e': 'video-desc' }, item.title),
+            make('a', { 'data-e2e': 'video-author', href: '/user/local-author' }, item.author),
+          );
+          const ctrl = make('div', { class: 'fixture-current-actions' });
+          const previous = make('button', { class: 'xgplayer-playswitch-prev', 'aria-label': '上一个视频' }, '上一条');
+          const next = make('button', { class: 'xgplayer-playswitch-next', 'aria-label': '下一个视频' }, '下一条');
+          const comments = make('button', { 'data-e2e': 'feed-comment-icon', 'aria-label': '评论' }, '评论');
+          previous.addEventListener('click', () => step(-1));
+          next.addEventListener('click', () => step(1));
+          comments.addEventListener('click', () => showComments(current));
+          ctrl.append(previous, next, comments);
+          current.append(text, ctrl);
+          wrapper.append(current);
+          page.append(wrapper);
+        }
+
+        function step(direction) {
+          recommendIndex = (recommendIndex + direction + entries.recommend.length) % entries.recommend.length;
+          page.replaceChildren();
+          showRecommendation();
+        }
+
+        function showDetail(item) {
+          currentItem = item;
+          overlay.replaceChildren();
+          const dialog = make('section', {
+            role: 'dialog', 'aria-label': item.title, 'data-e2e': 'video-detail', 'data-aweme-id': item.id,
+          });
+          const bar = make('div', { class: 'fixture-detail-controls' });
+          const close = make('button', { type: 'button', 'aria-label': '关闭', 'data-e2e': 'close-btn' }, '关闭');
+          const comments = make('button', { type: 'button', 'data-e2e': 'feed-comment-icon', 'aria-label': '评论' }, '评论');
+          close.addEventListener('click', () => {
+            const url = new URL(location.href);
+            url.searchParams.delete('modal_id');
+            history.replaceState({}, '', url);
+            overlay.replaceChildren();
+            currentItem = null;
+          });
+          comments.addEventListener('click', () => showComments(dialog));
+          bar.append(close, comments, make('strong', { 'data-e2e': 'video-desc' }, item.title));
+          dialog.append(bar);
+          if (variant === 'avatars') {
+            const author = make('a', { 'data-e2e': 'live-avatar', href: '/user/fixture-author' });
+            author.append(make('img', { src: '/fixture-cover/90.svg', alt: '' }));
+            dialog.append(make('span', { 'data-e2e': 'video-author' }, `@${item.author}`), author);
+          }
+          createPlayer(item, dialog);
+          if (variant === 'related-detail' && location.pathname.startsWith('/video/')) {
+            const related = make('div', { 'data-e2e': 'aweme-relate', hidden: '' });
+            const list = make('ul');
+            for (const [index, work] of entries.knowledge.entries()) {
+              const href = `/video/${work.id}`;
+              const coverLink = make('a', { href });
+              coverLink.append(make('img', { src: cover(index), alt: work.title }));
+              const row = make('li');
+              row.append(coverLink, make('a', { href }, work.title), make('a', { href: `/user/related-${index}` }, work.author));
+              list.append(row);
+            }
+            related.append(list);
+            dialog.append(related);
+          }
+          if (lateDetail) {
+            const lazy = make('div', { 'data-e2e': 'comment-list' });
+            lazy.scrollIntoView = () => {
+              lazy.remove();
+              showComments(dialog);
+            };
+            dialog.append(lazy);
+          }
+          const modal = variant === 'overlap'
+            ? make('div', { id: 'dy-modal-video-container-waterFall' })
+            : make('div', { 'data-e2e': 'modal-video-container' });
+          if (variant === 'overlap') {
+            const other = entries.recommend[0];
+            const stale = make('div', { 'data-e2e': 'modal-video-container', style: 'position:fixed;inset:0;z-index:1500' });
+            const slide = make('section', { class: `sliderVideo video_${other.id}`, 'data-e2e': 'feed-active-video', style: 'height:100%;max-width:none' });
+            slide.append(make('strong', { 'data-e2e': 'video-desc' }, other.title));
+            createPlayer(other, slide);
+            stale.append(slide);
+            overlay.append(stale);
+            dialog.removeAttribute('data-aweme-id');
+            dialog.className = `sliderVideo video_${item.id}`;
+            dialog.setAttribute('data-fixture-selected-slide', '');
+          }
+          modal.append(dialog);
+          overlay.append(modal);
+        }
+
+        function comment(id, author, content, children = []) {
+          const item = make('article', { 'data-e2e': 'comment-item', 'data-comment-id': id });
+          if (variant === 'avatars') item.append(make('img', { 'data-e2e': 'comment-avatar', src: '/fixture-cover/91.svg', alt: '' }));
+          if (variant === 'native-comments') {
+            const authorLine = make('div', { class: 'comment-item-info-wrap' });
+            authorLine.append(make('a', { href: '/user/fixture-commenter' }, author));
+            const body = make('div');
+            body.append(make('span', {}, content), make('img', { src: '/fixture-cover/91.svg', alt: '[捂脸]' }));
+            item.append(authorLine, body, make('div', {}, '1月前·云南'));
+          } else {
+            item.append(
+              make('span', { 'data-e2e': 'comment-user-name' }, author),
+              make('p', { 'data-e2e': 'comment-content' }, content),
+              make('time', { 'data-e2e': 'comment-time' }, '昨天'),
+            );
+          }
+          const rowReply = quotedReply || inlineReply;
+          const reply = rowReply ? make('div', { tabindex: '0' }) :
+            make('button', { type: 'button', 'data-e2e': 'comment-reply' }, '回复');
+          const replyLabel = rowReply ? make('span', {}, '回复') : reply;
+          if (rowReply) reply.append(replyLabel);
+          reply.addEventListener('click', () => {
+            if (inlineReply) {
+              const sameRow = replyLabel.textContent === '回复中';
+              document.querySelector('.fixture-inline-reply')?.remove();
+              for (const label of document.querySelectorAll('.comment-item-stats-container span')) {
+                label.textContent = '回复';
+              }
+              if (!sameRow) openInlineReply(item, id, author, replyLabel, children);
+              return;
+            }
+            replyTarget = variant === 'rich' && id === '8300000000000000002'
+              ? { id: '8300000000000000003', author: '南窗同学' }
+              : { id, author };
+            const input = document.querySelector('#videoSideCard textarea,#videoSideCard [contenteditable="true"]');
+            if (input) {
+              if (quotedReply) {
+                document.querySelector('.fixture-reply-quote')?.remove();
+                replyLabel.textContent = '回复中';
+                const excerpt = variant === 'quoted-reply-mismatch' ? '其他楼层的内容' : content;
+                const quote = make('div', { class: 'fixture-reply-quote' });
+                const cancel = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                cancel.setAttribute('class', 'DADTc4UZ');
+                cancel.addEventListener('click', () => {
+                  replyLabel.textContent = '回复';
+                  replyTarget = null;
+                  quote.remove();
+                });
+                quote.append(make('div', {}, `回复@${author}: ${excerpt}`), cancel);
+                input.closest('.comment-input-inner-container').before(quote);
+              } else input.setAttribute(richEditor ? 'data-placeholder' : 'placeholder', `回复 @${replyTarget.author}`);
+              input.focus();
+            }
+          });
+          if (rowReply) {
+            const stats = make('div', { class: 'comment-item-stats-container' });
+            stats.append(reply);
+            item.append(stats);
+          } else item.append(reply);
+          if (children.length) {
+            const label = `展开${children.length}条回复`;
+            const expand = innerExpansion
+              ? make('button', { type: 'button', class: 'comment-reply-expand-btn' })
+              : make('button', { type: 'button', 'data-e2e': 'comment-reply-more' }, label);
+            let clickTarget = expand;
+            if (innerExpansion) {
+              clickTarget = make('div');
+              clickTarget.append(make('span', {}, label), make('span', { role: 'img' }));
+              expand.append(make('div'), clickTarget);
+            }
+            clickTarget.addEventListener('click', () => {
+              const branch = make('div', { 'data-e2e': 'comment-replies' });
+              branch.append(...children.map((child) => comment(...child)));
+              expand.replaceWith(branch);
+            });
+            item.append(expand);
+          }
+          return item;
+        }
+
+        function openInlineReply(item, id, author, replyLabel, children) {
+          replyLabel.textContent = '回复中';
+          const inner = make('div', { class: 'fixture-inline-reply comment-input-inner-container' });
+          const placeholderId = `placeholder-${id}`;
+          const placeholder = make('div', { id: placeholderId }, `回复@${author}`);
+          const editor = make('div', {
+            contenteditable: 'true', role: 'combobox', 'aria-describedby': placeholderId,
+          });
+          editor.addEventListener('input', () => placeholder.remove());
+          const actions = make('div', { class: 'commentInput-right-ct' });
+          const send = make('span', { class: 'wchsYBpK' });
+          send.append(document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
+          let editorState = '';
+          if (interruptedDraft) {
+            editor.classList.add('public-DraftEditor-content');
+            send.setAttribute('aria-disabled', 'true');
+            const closeFirstEditor = () => {
+              if (draftClosed) return false;
+              draftClosed = true;
+              inner.remove();
+              replyLabel.textContent = '回复';
+              return true;
+            };
+            editor.addEventListener('input', closeFirstEditor);
+            editor.addEventListener('paste', (event) => {
+              event.preventDefault();
+              if (closeFirstEditor()) return;
+              editorState = event.clipboardData.getData('text/plain');
+              editor.textContent = editorState;
+              placeholder.remove();
+              send.setAttribute('aria-disabled', 'false');
+            });
+          }
+          send.addEventListener('click', () => {
+            const text = interruptedDraft ? editorState.trim() : editor.innerText.trim();
+            if (!text) return;
+            submissions.push({ videoId: currentItem.id, text, replyTo: id });
+            const newId = String(8390000000000000000n + BigInt(submissions.length));
+            const finish = () => {
+              inner.remove();
+              replyLabel.textContent = '回复';
+              const expand = delayedReply && item.querySelector('[data-e2e="comment-reply-more"]');
+              if (expand) {
+                children.push([newId, '抖音本机用户', text]);
+                expand.textContent = `展开${children.length}条回复`;
+              } else item.append(comment(newId, '抖音本机用户', text));
+            };
+            if (delayedReply) {
+              editor.setAttribute('contenteditable', 'false');
+              send.setAttribute('aria-disabled', 'true');
+              setTimeout(finish, 4100);
+            } else finish();
+          });
+          actions.append(send);
+          inner.append(placeholder, editor, actions);
+          item.append(inner);
+        }
+
+        function showComments(parent) {
+          if (parent.querySelector('#videoSideCard')) return;
+          replyTarget = null;
+          const pane = make('section', { id: 'videoSideCard', 'data-e2e': 'comment-container', 'aria-label': '原生视频评论' });
+          pane.append(make('div', { id: 'semiTabComments', role: 'tab', 'aria-selected': 'true' }, '评论'));
+          const list = make('div', { 'data-e2e': 'comment-list' });
+          const rows = [
+            comment('8300000000000000001', '河岸同学', '这一段的节奏很好', [
+              ['8300000000000000002', '晚风同学', '我也喜欢这个机位'],
+              ['8300000000000000003', quotedReply || inlineReply ? '晚风同学' : '南窗同学', '这个角度很特别'],
+            ]),
+            comment('8300000000000000004', '小桌同学', '期待下一次更新'),
+          ];
+          if (variant === 'native-comments') {
+            const retry = make('button', { type: 'button', 'data-e2e': 'comment-retry' }, '重试');
+            retry.addEventListener('click', () => list.replaceChildren(...rows));
+            list.append(retry);
+          } else list.append(...rows);
+          pane.append(list);
+          if (guest) {
+            pane.append(make('button', { type: 'button' }, '登录后评论'));
+          } else if (inlineReply) {
+            pane.append(make('div', { id: 'comment-input-container' }, '留下你的精彩评论吧'));
+          } else {
+            const composer = make('form', { class: 'comment-input-container' });
+            let input = richEditor ? make('div', quotedReply ? {
+              'contenteditable': 'true', role: 'combobox', class: 'public-DraftEditor-content',
+            } : {
+              'contenteditable': 'true', role: 'textbox', 'aria-label': '抖音原生评论正文',
+              'data-e2e': 'comment-input', 'data-placeholder': '留下你的精彩评论',
+            }) : make('textarea', { placeholder: '留下你的精彩评论', 'aria-label': '抖音原生评论正文' });
+            const send = quotedReply ? make('span', { class: 'wchsYBpK', 'aria-disabled': 'true' }) :
+              make('button', { type: 'submit', 'data-e2e': 'comment-send' }, '发送');
+            const text = () => richEditor ? input.innerText : input.value;
+            if (!quotedReply) send.disabled = true;
+            input.addEventListener('input', () => {
+              if (variant === 'plain-video-link' && text().trim()) {
+                const replacement = input.cloneNode(true);
+                input.replaceWith(replacement);
+                input = replacement;
+              }
+              if (quotedReply) send.setAttribute('aria-disabled', String(!text().trim()));
+              else send.disabled = !text().trim();
+            });
+            const submit = (event) => {
+              event.preventDefault();
+              const message = text().trim();
+              if (!message) return;
+              const post = { videoId: currentItem.id, text: message, replyTo: replyTarget?.id || null };
+              submissions.push(post);
+              if (richEditor) input.textContent = '';
+              else input.value = '';
+              if (quotedReply) {
+                composer.querySelector('.fixture-reply-quote svg')?.dispatchEvent(new MouseEvent('click'));
+                send.setAttribute('aria-disabled', 'true');
+              } else {
+                input.setAttribute(richEditor ? 'data-placeholder' : 'placeholder', '留下你的精彩评论');
+                send.disabled = true;
+              }
+              replyTarget = null;
+              const target = post.replyTo
+                ? list.querySelector(`[data-comment-id="${post.replyTo}"]`)
+                : list;
+              const newId = String(8390000000000000000n + BigInt(submissions.length));
+              target.append(comment(newId, '抖音本机用户', message));
+            };
+            if (quotedReply) {
+              const inner = make('div', { class: 'comment-input-inner-container' });
+              const actions = make('div', { class: 'commentInput-right-ct' });
+              send.append(document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
+              send.addEventListener('click', submit);
+              actions.append(send);
+              inner.append(input, actions);
+              composer.append(inner);
+            } else {
+              composer.addEventListener('submit', submit);
+              composer.append(input, send);
+            }
+            pane.append(composer);
+          }
+          parent.append(pane);
+        }
+
+        function findItem(id) {
+          return Object.values(entries).flat().find((item) => item.id === id);
+        }
+
+        function render() {
+          observer?.disconnect();
+          page.replaceChildren();
+          overlay.replaceChildren();
+          currentItem = null;
+          if (location.pathname.startsWith('/search/')) showSearch();
+          else if (location.pathname === '/follow') list(page, entries.follow);
+          else if (location.pathname === '/' && new URLSearchParams(location.search).has('recommend')) showRecommendation();
+          else showCurated();
+          const openId = new URLSearchParams(location.search).get('modal_id');
+          const detailId = location.pathname.match(/^\/(?:video|note)\/(\d+)/)?.[1];
+          const item = findItem(openId || detailId);
+          if (item && lateDetail) setTimeout(() => showDetail(item), 240);
+          else if (item) showDetail(item);
+        }
+
+        function go(path) {
+          history.pushState({}, '', path);
+          render();
+        }
+
+        document.getElementById('native-search').addEventListener('submit', (event) => {
+          event.preventDefault();
+          const query = event.currentTarget.elements.query.value.trim();
+          if (query) go(`/search/${encodeURIComponent(query)}`);
+        });
+        document.getElementById('douyin-navigation').addEventListener('click', (event) => {
+          const link = event.target.closest('a[href]');
+          if (!link) return;
+          event.preventDefault();
+          go(link.getAttribute('href'));
+        });
+        window.addEventListener('popstate', render);
+        window.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape') overlay.querySelector('[data-e2e=close-btn]')?.click();
+        });
+        window.fixture = {
+          snapshot: () => ({ category, recommendIndex, paginationBatches, playRequests, submissions: [...submissions] }),
+          go,
+          moveNativeAncestor: (x, y) => {
+            overlay.style.transform = `translate(${x}px, ${y}px)`;
+          },
+        };
+        if (variant === 'visible-player-startup' && window.top !== window) {
+          setTimeout(() => {
+            const root = document.getElementById('root');
+            if (root.checkVisibility({ opacityProperty: true, visibilityProperty: true })) render();
+          }, 250);
+        } else render();
+      })();
+    </script>
+  </body>
+</html>

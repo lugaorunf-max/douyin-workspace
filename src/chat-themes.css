@@ -1,0 +1,872 @@
+/* Both workrooms share the original controls and data. Layout rules are
+   scoped to the two desktop chat shells. */
+.workroom:is([data-layout="wecom"], [data-layout="feishu"]) {
+  --message-indent: 38px;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+/* The upstream IM headers share the workspace's live title and controls. */
+.source-chat-head {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 9px;
+  min-inline-size: 0;
+}
+
+.source-chat-avatar .avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 30px;
+  block-size: 30px;
+}
+
+[data-layout="feishu"] .im-list-chips {
+  display: inline-flex;
+  flex: 0 1 auto;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 14px;
+  background: var(--hover);
+}
+
+[data-layout="feishu"] .im-list-chips .im-chip {
+  min-block-size: 23px;
+  padding-inline: 10px;
+  border-radius: 12px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+[data-layout="feishu"] .im-list-chips .im-chip.active {
+  background: var(--panel);
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.channel-empty {
+  margin: 18px 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+@media (min-width: 1051px) {
+  [data-layout="feishu"] .rail.im-rail {
+    flex-basis: clamp(124px, 12.4vw, 166px);
+    align-items: stretch;
+    padding-inline: 10px;
+  }
+
+  [data-layout="feishu"] .im-rail .brand-mark {
+    align-self: flex-start;
+    margin-inline-start: 5px;
+  }
+
+  [data-layout="feishu"] .im-rail .shell-search {
+    width: 100%;
+    padding: 0 0 5px;
+  }
+
+  [data-layout="feishu"] .im-rail .rail-button {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 9px;
+    width: 100%;
+    padding-inline: 9px;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 410px) {
+  .source-chat-avatar { display: none; }
+}
+
+@media (min-width: 941px) and (max-width: 1200px) {
+  [data-layout="feishu"].has-thread .source-chat-avatar { display: none; }
+}
+
+[data-layout="wecom"] {
+  --ink: light-dark(#1a2c3a, #e8f0f5);
+  --muted: light-dark(#536674, #adbfcd);
+  --quiet: light-dark(#617581, #a5b9ca);
+  --line: light-dark(#dbe4e9, #344757);
+  --panel: light-dark(#ffffff, #1b2b37);
+  --list: light-dark(#f4f7f8, #1e303d);
+  --stream: light-dark(#edf2f5, #172835);
+  --hover: light-dark(#e7eef1, #2a4050);
+  --rail: light-dark(#e2ebf0, #1c3443);
+  --rail-text: light-dark(#374f5e, #c6dce7);
+  --rail-selection: light-dark(#cfdee7, #2b4c5e);
+  --accent: light-dark(#235e78, #90c9e3);
+  --accent-on: light-dark(#ffffff, #142b37);
+  --accent-muted: light-dark(#deedf3, #2c4c5d);
+  --bubble: light-dark(#ffffff, #223847);
+  --focus: var(--accent);
+  --radius: 7px;
+}
+
+[data-layout="feishu"] {
+  --ink: light-dark(#242a46, #eeeefb);
+  --muted: light-dark(#555d77, #bac0db);
+  --quiet: light-dark(#646c83, #abb2d0);
+  --line: light-dark(#e7e9f2, #3a405a);
+  --panel: light-dark(#ffffff, #24283e);
+  --list: light-dark(#f7f8fc, #2a2e46);
+  --stream: light-dark(#ffffff, #252a40);
+  --hover: light-dark(#edf0fa, #363c58);
+  --rail: light-dark(#e6eaf8, #2b344f);
+  --rail-text: light-dark(#3c4a71, #cdd7f7);
+  --rail-selection: light-dark(#d2dcf7, #405080);
+  --accent: light-dark(#464eb5, #b2c2ff);
+  --accent-on: light-dark(#ffffff, #252841);
+  --accent-muted: light-dark(#e9edfc, #3a4165);
+  --bubble: light-dark(#f1f3fa, #303750);
+  --focus: var(--accent);
+  --radius: 10px;
+}
+
+:is([data-layout="wecom"], [data-layout="feishu"]) .rail {
+  gap: 8px;
+  padding: 14px 9px 9px;
+  border-inline-end-color: var(--line);
+}
+
+:is([data-layout="wecom"], [data-layout="feishu"]) .brand-mark {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  margin: 0;
+  border-radius: 10px;
+}
+
+:is([data-layout="wecom"], [data-layout="feishu"]) .brand-mark svg {
+  width: 20px;
+  height: 20px;
+}
+
+[data-layout="wecom"] .rail {
+  flex-basis: clamp(113px, 11vw, 154px);
+  align-items: stretch;
+}
+
+[data-layout="wecom"] :is(.brand-mark, .rail-title) {
+  margin-inline-start: 7px;
+}
+
+[data-layout="wecom"] .rail-title {
+  margin-block-end: 12px;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+[data-layout="wecom"] .rail-button {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 35px;
+  padding-inline: 8px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+[data-layout="feishu"] .rail {
+  flex-basis: 59px;
+  justify-content: flex-start;
+  align-items: center;
+}
+
+[data-layout="feishu"] .rail-title {
+  width: 100%;
+  overflow: hidden;
+  font-size: 10px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-layout="feishu"] .rail-button {
+  min-height: 38px;
+  width: 38px;
+  font-size: 10px;
+}
+
+[data-layout="feishu"] .rail-button[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--panel);
+}
+
+:is([data-layout="wecom"], [data-layout="feishu"]) .workspace-grid {
+  position: relative;
+  width: 100%;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+[data-layout="wecom"] .workspace-grid {
+  grid-template-columns: clamp(178px, 19vw, 264px) minmax(0, 1fr);
+}
+
+[data-layout="wecom"].has-detail .workspace-grid {
+  grid-template-columns: clamp(178px, 19vw, 264px) minmax(0, 1fr) clamp(290px, 32vw, 440px);
+}
+
+[data-layout="feishu"] .workspace-grid,
+[data-layout="feishu"].has-detail .workspace-grid {
+  grid-template-columns: clamp(77px, 8.4vw, 114px) clamp(172px, 17.5vw, 240px) minmax(0, 1fr);
+}
+
+[data-layout="feishu"].has-thread .workspace-grid {
+  grid-template-columns: clamp(77px, 8.4vw, 114px) clamp(172px, 17.5vw, 240px) minmax(0, 1fr) clamp(250px, 27vw, 366px);
+}
+
+[data-layout="feishu"] .shell-groups {
+  display: flex;
+  flex-direction: column;
+  align-content: start;
+  gap: 3px;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 7px;
+  border-inline-end: 1px solid var(--line);
+  color: var(--muted);
+  background: var(--list);
+  pointer-events: auto;
+}
+
+[data-layout="feishu"] .shell-groups :is(h2, h3) {
+  margin: 0 5px 5px;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+[data-layout="feishu"] .shell-groups button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  text-align: start;
+  white-space: nowrap;
+}
+
+[data-layout="feishu"] .shell-groups button:hover {
+  background: var(--hover);
+}
+
+[data-layout="feishu"] .shell-groups button:is([aria-pressed="true"], [aria-current="true"], .selected) {
+  background: var(--accent-muted);
+  color: var(--accent);
+  font-weight: 650;
+}
+
+[data-layout="feishu"] .channel-pane {
+  background: var(--panel);
+}
+
+:is([data-layout="wecom"], [data-layout="feishu"]) .shell-search {
+  padding: 9px 11px;
+}
+
+:is([data-layout="wecom"], [data-layout="feishu"]) .shell-search .global-search {
+  min-height: 32px;
+  gap: 6px;
+  padding-inline: 7px 2px;
+  background: var(--hover);
+  border-color: transparent;
+}
+
+:is([data-layout="wecom"], [data-layout="feishu"]) .shell-search .global-search:focus-within {
+  border-color: var(--focus);
+}
+
+:is([data-layout="wecom"], [data-layout="feishu"]) .shell-search .global-search input {
+  font-size: 12px;
+}
+
+:is([data-layout="wecom"], [data-layout="feishu"]) :is(.shell-channel-heading, .channel-pane > .pane-heading) {
+  min-height: 41px;
+  padding: 9px 12px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 680;
+}
+
+:is([data-layout="wecom"], [data-layout="feishu"]) .channel-pane :is(h2, h3) {
+  font-size: 12px;
+}
+
+[data-layout="wecom"] .shell-channel-heading:has(.shell-search) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  gap: 6px;
+}
+
+[data-layout="wecom"] .shell-channel-heading .shell-search {
+  padding: 0;
+}
+
+:is([data-layout="wecom"], [data-layout="feishu"]) .channel-scroll {
+  padding: 4px 0 10px;
+}
+
+:is([data-layout="wecom"], [data-layout="feishu"]) .channel {
+  min-height: 49px;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+}
+
+[data-layout="wecom"] .channel {
+  border-radius: 0;
+  border-inline-start-width: 3px;
+}
+
+[data-layout="wecom"] .channel.selected {
+  border-color: transparent;
+  border-inline-start-color: var(--accent);
+  background: var(--accent-muted);
+}
+
+[data-layout="wecom"] .channel-avatar {
+  border-radius: 6px;
+}
+
+[data-layout="feishu"] .channel {
+  width: calc(100% - 10px);
+  margin-inline: 5px;
+  border-radius: 7px;
+}
+
+[data-layout="feishu"] .channel.selected {
+  border-color: transparent;
+  background: var(--accent-muted);
+  color: var(--accent);
+}
+
+[data-layout="feishu"] .channel-avatar,
+[data-layout="feishu"] .avatar {
+  border-radius: 50%;
+}
+
+:is([data-layout="wecom"], [data-layout="feishu"]) .channel-time {
+  margin-inline-start: auto;
+  color: var(--quiet);
+  font-size: 10px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+:is([data-layout="wecom"], [data-layout="feishu"]) .channel-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 6px;
+  align-items: baseline;
+}
+
+:is([data-layout="wecom"], [data-layout="feishu"]) .channel-summary {
+  grid-column: 1 / -1;
+  color: var(--quiet);
+  font-size: 11px;
+}
+
+:is([data-layout="wecom"], [data-layout="feishu"]) .channel-summary > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is([data-layout="wecom"], [data-layout="feishu"]) .demo-channels {
+  margin: 9px 0 0;
+  padding-top: 8px;
+}
+
+:is([data-layout="wecom"], [data-layout="feishu"]) .stream-heading {
+  min-height: 49px;
+  padding: 9px 13px;
+  background: var(--panel);
+}
+
+:is([data-layout="wecom"], [data-layout="feishu"]) .stream-heading h1 {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+:is([data-layout="wecom"], [data-layout="feishu"]) .shell-tools {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 auto;
+}
+
+[data-layout="feishu"] .chat-title-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+:is([data-layout="wecom"], [data-layout="feishu"]) .shell-tools .view-switch {
+  gap: 2px;
+}
+
+:is([data-layout="wecom"], [data-layout="feishu"]) .shell-tools .view-switch > button {
+  min-height: 27px;
+  margin-inline-start: 0;
+  border-radius: 6px;
+  padding-inline: 6px;
+  font-size: 11px;
+}
+
+[data-layout="feishu"] .chat-subnav {
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
+  min-height: 35px;
+  padding-inline: 14px;
+  border-block-end: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--muted);
+}
+
+[data-layout="feishu"] .chat-subnav button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 33px;
+  padding: 2px 3px 0;
+  border-block-end: 2px solid transparent;
+  font-size: 12px;
+}
+
+[data-layout="feishu"] .chat-subnav button:hover {
+  color: var(--accent);
+}
+
+[data-layout="feishu"] .chat-subnav button:is([aria-pressed="true"], [aria-selected="true"], [aria-current="true"], .selected) {
+  border-block-end-color: var(--accent);
+  color: var(--accent);
+  font-weight: 680;
+}
+
+:is([data-layout="wecom"], [data-layout="feishu"]) .stream-scroll {
+  padding: 16px clamp(13px, 2vw, 28px) 20px;
+}
+
+:is([data-layout="wecom"], [data-layout="feishu"]) :is(.stream-list, .demo-list) {
+  width: 100%;
+  max-width: none;
+  margin-inline: 0;
+}
+
+[data-layout="wecom"] :is(.stream-list, .demo-list) {
+  gap: 17px;
+}
+
+[data-layout="feishu"] :is(.stream-list, .demo-list) {
+  gap: 18px;
+}
+
+:is([data-layout="wecom"], [data-layout="feishu"]) .conversation-item {
+  gap: 3px;
+}
+
+:is([data-layout="wecom"], [data-layout="feishu"]) .message-sender {
+  gap: 8px;
+  min-height: 28px;
+  padding-inline-end: 4px;
+}
+
+:is([data-layout="wecom"], [data-layout="feishu"]) .message-sender .avatar {
+  height: 30px;
+  width: 30px;
+}
+
+:is([data-layout="wecom"], [data-layout="feishu"]) .media-card {
+  width: min(calc(100% - var(--message-indent)), 396px);
+  margin-inline-start: var(--message-indent);
+  gap: 9px;
+  min-height: 63px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px var(--radius) var(--radius) var(--radius);
+  background: var(--bubble);
+}
+
+:is([data-layout="wecom"], [data-layout="feishu"]) .message-attachment:not(.media-card) .media-card {
+  width: min(100%, 396px);
+  margin-inline-start: 0;
+}
+
+:is([data-layout="wecom"], [data-layout="feishu"]) .message-attachment:not(.media-card) {
+  min-width: 0;
+  margin-inline-start: var(--message-indent);
+}
+
+:is([data-layout="wecom"], [data-layout="feishu"]) .media-card:hover,
+:is([data-layout="wecom"], [data-layout="feishu"]) .media-card.selected {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+}
+
+[data-layout="wecom"] .media-card .attachment-preview {
+  width: clamp(54px, 6vw, 80px);
+  height: 46px;
+  border-radius: 4px;
+}
+
+[data-layout="wecom"] .message-media .media-card {
+  width: min(calc(100% - var(--message-indent)), 430px);
+  margin-inline-start: var(--message-indent);
+}
+
+[data-layout="feishu"] .message-media .media-card {
+  width: min(calc(100% - var(--message-indent)), 332px);
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 2px;
+  padding: 0;
+  align-items: stretch;
+  overflow: hidden;
+}
+
+[data-layout="feishu"] .message-attachment:not(.media-card) .media-card {
+  width: min(100%, 332px);
+}
+
+[data-layout="feishu"] .message-media .attachment-preview {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 1;
+  border-radius: 0;
+}
+
+[data-layout="feishu"] .message-media .attachment-caption {
+  padding: 8px 5px 8px 10px;
+}
+
+[data-layout="feishu"] .message-media .attachment-arrow {
+  align-self: center;
+  padding-inline: 0 9px;
+}
+
+[data-layout="feishu"] .message-media[data-inline-open] .media-card {
+  width: min(calc(100% - var(--message-indent)), 440px);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 7px;
+}
+
+[data-layout="feishu"] .message-media[data-inline-open] .attachment-preview {
+  grid-column: auto;
+  width: 47px;
+  height: 36px;
+  aspect-ratio: auto;
+  border-radius: 4px;
+}
+
+[data-layout="feishu"] .message-media[data-inline-open] .attachment-caption {
+  padding: 0;
+}
+
+[data-layout="feishu"] .message-media[data-inline-open] .attachment-caption strong {
+  -webkit-line-clamp: 1;
+}
+
+[data-layout="feishu"] .message-media[data-inline-open] .attachment-arrow {
+  padding-inline: 0;
+}
+
+:is([data-layout="wecom"], [data-layout="feishu"]) .message-thread-action {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+  width: max-content;
+  max-width: calc(100% - var(--message-indent));
+  margin-inline-start: var(--message-indent);
+  padding: 2px 5px;
+  border-radius: 5px;
+  color: var(--accent);
+  font-size: 11px;
+}
+
+:is([data-layout="wecom"], [data-layout="feishu"]) .message-thread-action:hover {
+  background: var(--accent-muted);
+}
+
+[data-layout="feishu"] .video-inline-anchor {
+  width: min(calc(100% - var(--message-indent)), 440px);
+  margin: 2px 0 5px var(--message-indent);
+}
+
+[data-layout="feishu"] .video-inline-anchor:empty {
+  display: none;
+}
+
+:is([data-layout="wecom"], [data-layout="feishu"]) .stream-status {
+  justify-items: start;
+  margin-inline-start: var(--message-indent);
+}
+
+[data-layout="feishu"] .media-slot.inline-media {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 9px;
+  overflow: hidden;
+}
+
+[data-layout="feishu"] .stream[data-inline-cutout] {
+  clip-path: polygon(evenodd,
+    0 0, 100% 0, 100% 100%, 0 100%, 0 0,
+    var(--inline-hole-left) var(--inline-hole-top),
+    var(--inline-hole-left) var(--inline-hole-bottom),
+    var(--inline-hole-right) var(--inline-hole-bottom),
+    var(--inline-hole-right) var(--inline-hole-top),
+    var(--inline-hole-left) var(--inline-hole-top)
+  );
+}
+
+:is([data-layout="wecom"], [data-layout="feishu"]) .chat-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 39px;
+  padding: 5px 13px;
+  border-block-start: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--muted);
+}
+
+:is([data-layout="wecom"], [data-layout="feishu"]) .chat-footer button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+:is([data-layout="wecom"], [data-layout="feishu"]) .detail-heading {
+  min-height: 49px;
+}
+
+[data-layout="wecom"] .detail {
+  grid-template-rows: auto minmax(128px, 37vh) minmax(0, 1fr);
+}
+
+/* The common preview now sits inside a dock while it isn't attached to a message. */
+.detail-media {
+  display: grid;
+  min-height: 0;
+  min-width: 0;
+}
+
+[data-layout="feishu"] .detail {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+[data-layout="feishu"] .detail .comments-heading {
+  border-block-end: 0;
+}
+
+:is([data-layout="wecom"], [data-layout="feishu"]) .compose-dock {
+  flex: 0 0 auto;
+  min-width: 0;
+  background: var(--panel);
+}
+
+[data-layout="wecom"] .compose textarea {
+  border-color: var(--line);
+  background: var(--panel);
+}
+
+[data-layout="feishu"] .comment-content :is(p, blockquote) {
+  border-radius: 2px 9px 9px 9px;
+}
+
+@media (max-width: 1050px) {
+  [data-layout="feishu"].has-thread .workspace-grid {
+    grid-template-columns: minmax(76px, 9vw) minmax(150px, 19vw) minmax(0, 1fr) minmax(228px, 27vw);
+  }
+
+  :is([data-layout="wecom"], [data-layout="feishu"]) .shell-tools .original-switch svg {
+    display: none;
+  }
+}
+
+@media (max-width: 940px) {
+  [data-layout="wecom"] .rail {
+    flex-basis: 92px;
+  }
+
+  [data-layout="wecom"] .workspace-grid,
+  [data-layout="wecom"].has-detail .workspace-grid {
+    grid-template-columns: minmax(140px, 23vw) minmax(0, 1fr);
+  }
+
+  [data-layout="wecom"].has-detail .workspace-grid {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  [data-layout="wecom"].has-detail .channel-pane {
+    grid-row: 1 / span 2;
+  }
+
+  [data-layout="wecom"].has-detail .stream {
+    display: contents;
+  }
+
+  [data-layout="wecom"].has-detail .stream > :not(.stream-heading) {
+    display: none;
+  }
+
+  [data-layout="wecom"].has-detail .stream-heading {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  [data-layout="wecom"].has-detail .detail {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  [data-layout="feishu"] .workspace-grid,
+  [data-layout="feishu"].has-detail .workspace-grid,
+  [data-layout="feishu"].has-thread .workspace-grid {
+    grid-template-columns: minmax(65px, 10vw) minmax(136px, 22vw) minmax(0, 1fr);
+  }
+
+  [data-layout="feishu"].has-detail .stream {
+    display: flex;
+  }
+
+  [data-layout="feishu"] .shell-groups,
+  [data-layout="feishu"] .shell-groups button {
+    padding-inline: 4px;
+  }
+
+  [data-layout="feishu"] .shell-groups svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  [data-layout="feishu"].has-thread .detail {
+    position: absolute;
+    z-index: 4;
+    inset-block: 49px 0;
+    inset-inline-end: 0;
+    width: min(330px, 64%);
+    border-inline-start: 1px solid var(--line);
+    background: var(--panel);
+    box-shadow: -10px 0 24px #1a2f481f;
+  }
+}
+
+@media (max-width: 620px) {
+  :is([data-layout="wecom"], [data-layout="feishu"]) .rail {
+    display: none;
+  }
+
+  [data-layout="feishu"] .shell-groups {
+    display: none;
+  }
+
+  :is([data-layout="wecom"], [data-layout="feishu"]) .workspace-grid,
+  :is([data-layout="wecom"], [data-layout="feishu"]).has-detail .workspace-grid,
+  [data-layout="feishu"].has-thread .workspace-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  [data-layout="wecom"].has-detail .channel-pane {
+    display: none;
+  }
+
+  [data-layout="wecom"].has-detail :is(.stream-heading, .detail) {
+    grid-column: 1;
+  }
+
+  [data-layout="feishu"].has-detail .channel-pane {
+    display: flex;
+  }
+
+  :is([data-layout="wecom"], [data-layout="feishu"]) .channel-pane {
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--line);
+  }
+
+  :is([data-layout="wecom"], [data-layout="feishu"]) :is(.shell-channel-heading, .channel-pane > .pane-heading, .channel-time, .channel-summary) {
+    display: none;
+  }
+
+  [data-layout="wecom"] .shell-channel-heading:has(.shell-search) {
+    padding: 5px 8px 0;
+  }
+
+  [data-layout="wecom"] .shell-channel-heading:has(.shell-search) h2 {
+    display: none;
+  }
+
+  :is([data-layout="wecom"], [data-layout="feishu"]) .shell-search {
+    padding: 5px 8px 0;
+  }
+
+  :is([data-layout="wecom"], [data-layout="feishu"]) :is(.channel-scroll, .channel-list) {
+    display: flex;
+    min-width: 0;
+  }
+
+  :is([data-layout="wecom"], [data-layout="feishu"]) .channel-scroll {
+    flex: 0 0 auto;
+    overflow-x: auto;
+    padding: 5px;
+  }
+
+  :is([data-layout="wecom"], [data-layout="feishu"]) .channel-list {
+    flex: 0 0 auto;
+    width: auto;
+  }
+
+  :is([data-layout="wecom"], [data-layout="feishu"]) .channel {
+    width: auto;
+    min-height: 35px;
+    padding: 3px 6px;
+    grid-template-columns: auto max-content auto;
+  }
+
+  :is([data-layout="wecom"], [data-layout="feishu"]) .channel-avatar {
+    width: 24px;
+    height: 24px;
+  }
+
+  :is([data-layout="wecom"], [data-layout="feishu"]) .channel-avatar svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  :is([data-layout="wecom"], [data-layout="feishu"]) .demo-channels {
+    margin: 0 0 0 3px;
+    padding: 0 0 0 3px;
+    border: none;
+    border-inline-start: 1px solid var(--line);
+  }
+
+  :is([data-layout="wecom"], [data-layout="feishu"]) .demo-channels h3 {
+    display: none;
+  }
+
+  [data-layout="feishu"].has-thread .detail {
+    grid-column: 1;
+    grid-row: 2;
+    inset-block-start: 49px;
+    width: min(360px, 84%);
+  }
+}

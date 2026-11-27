@@ -1,0 +1,128 @@
+/* Keep the original scrollers and their pagination geometry. Only place the
+   current player inside the workbench's transparent preview opening. */
+html[data-dw-mode]:not([data-dw-fullscreen]) [data-dw-layout-path] {
+  overflow: visible !important;
+  clip-path: none !important;
+  contain: none !important;
+}
+
+/* Keep the selected player above Douyin's preloaded modal and slide layers.
+   The workspace iframe is one layer higher and exposes the player's slot. */
+html[data-dw-mode]:not([data-dw-fullscreen]):has([data-dw-player-placed]:not([data-dw-player-suppressed])) [data-dw-layout-path] {
+  z-index: 2147482999 !important;
+}
+
+html[data-dw-mode]:not([data-dw-fullscreen]) [data-dw-player-placed] {
+  position: fixed !important;
+  inset: var(--dw-player-top, 0px) auto auto var(--dw-player-left, 0px) !important;
+  width: var(--dw-player-width) !important;
+  height: var(--dw-player-height) !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  transform: none !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+  border-radius: var(--dw-player-radius, 12px) !important;
+  clip-path: var(--dw-player-clip, none) !important;
+  background: #111721 !important;
+  z-index: 8 !important;
+}
+
+html[data-dw-mode]:not([data-dw-fullscreen]) [data-dw-player-suppressed] {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  clip-path: inset(50%) !important;
+}
+
+/* For video previews, the workbench shows only the native frame and controls.
+   Preserve the Douyin nodes so its playback state and event handlers stay live. */
+html[data-dw-mode]:not([data-dw-fullscreen]) [data-dw-player-track]
+  > :not([data-dw-player-track], [data-dw-player-placed], [id^="login-full-panel-"],
+    :has([id^="login-full-panel-"], #douyin_login_comp_flat_panel_title)) {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+html[data-dw-mode]:not([data-dw-fullscreen]) [data-dw-player-compact] {
+  isolation: isolate !important;
+}
+
+html[data-dw-mode]:not([data-dw-fullscreen]) [data-dw-player-compact] * {
+  visibility: hidden !important;
+}
+
+html[data-dw-mode]:not([data-dw-fullscreen]) [data-dw-player-compact]
+  :is(video, xg-controls, .xgplayer-controls, .douyin-player-controls, [data-e2e="video-controls"]),
+html[data-dw-mode]:not([data-dw-fullscreen]) [data-dw-player-compact]
+  :is(xg-controls, .xgplayer-controls, .douyin-player-controls, [data-e2e="video-controls"]) * {
+  visibility: visible !important;
+}
+
+html[data-dw-mode]:not([data-dw-fullscreen]) [data-dw-player-compact]
+  :is(
+    [data-e2e="video-player-auto-play"],
+    [data-e2e="video-player-share"],
+    [data-e2e="video-share-container"],
+    .xgplayer-immersive-switch-setting,
+    .xgplayer-watch-later,
+    .xgplayer-page-full-screen,
+    .xgplayer-time-action-tip,
+    .xgTips
+  ) {
+  display: none !important;
+}
+
+/* The original panel still provides the scroll geometry, data, and editor.
+   Match its enclosing sidecar too, since the adapter can mark just its list. */
+html[data-dw-mode]:not([data-dw-fullscreen])
+  :is(
+    [data-dw-native-comments],
+    :is(#videoSideCard, #videoSideBar):has([data-dw-native-comments])
+  ):not(
+    [data-dw-native-player],
+    [data-dw-native-comments-interactive],
+    :has([data-dw-native-player], [data-dw-native-comments-interactive])
+  ) {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+html[data-dw-mode]:not([data-dw-fullscreen]) [data-dw-player-placed] > xg-video-container {
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+html[data-dw-mode]:not([data-dw-fullscreen]) [data-dw-player-placed] xg-video-container video {
+  inset: 0 !important;
+  margin: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+}
+
+#douyin-workspace-resume {
+  position: fixed;
+  z-index: 2147483000;
+  bottom: 20px;
+  right: 20px;
+  padding: 8px 15px;
+  border: 1px solid #b1c9c9;
+  border-radius: 20px;
+  background: #f2fbf9;
+  color: #153c3d;
+  box-shadow: 0 2px 12px #12292b26;
+  cursor: pointer;
+  font: 600 13px/1.4 system-ui, sans-serif;
+}
+
+#douyin-workspace-resume:focus-visible {
+  outline: 2px solid #1b776f;
+  outline-offset: 3px;
+}
+
+html[data-dw-fullscreen]:not([data-dw-inline-fullscreen]) #douyin-workspace,
+html[data-dw-fullscreen] #douyin-workspace-resume {
+  visibility: hidden !important;
+}

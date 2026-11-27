@@ -1,0 +1,53 @@
+{
+  "algorithm": "sha256",
+  "projects": {
+    "linuxdo-wecom-ui": {
+      "repository": "https://github.com/Blackwindow6/linuxdo-wecom-ui",
+      "commit": "0ba07ea10f142724de2411d0fefec6c4e59c46c9",
+      "files": {
+        "LICENSE": "1004b63a591750a2a2f933d3b4ecb45ee68aa3980ffe5ca346f825d2684d6372",
+        "linuxdo-wecom.user.js": "d1d6444febf41195d851071e01f31ba0d49598256cde254aacf4c1147da864a2"
+      }
+    },
+    "linuxdo-idea-ui": {
+      "repository": "https://github.com/czm15053/linuxdo-idea-ui",
+      "commit": "adbc05c0c6a533dbfeb66f42ef02777daadde13b",
+      "files": {
+        "LICENSE": "19093fca0c525300d177d4254017f2cc259dff09c80799b44eff83043d4aaf74",
+        "x/src/bootstrap.js": "6da3027e866dfc1e356e0a18f3a6447deccea98907d145355f8e9ae9212f5a08",
+        "x/src/bridge/feed-api.js": "5b3867c6f4fe9c939f0b67df3e6b0665436f96cbe5e0a5ba92efa0a36aee6a4c",
+        "x/src/bridge/router.js": "4d1078282abe15812d70dac597673e4b7fddbcf77c60d4a1f2b800a2474c4515",
+        "x/src/bridge/tweet.js": "394d89b773771c14db7308e39d2a86f7f7debc8ce9f11f0215f324477e6359c4",
+        "x/src/bridge/x-dom.js": "e04a6d2b35cf930ffcea0cfeb2b53c8560027f6f303bcdd229c11521f4331ed7",
+        "x/src/config/base-icons.js": "d8e8ee0d2f8415b84ae31266dc9f39888092baf4475e6f0f1f6b4544415ca5e0",
+        "x/src/config/constants.js": "0b8d9b9a313525f445ceedd25e6295f705c1fdcb44c7a67ac5c98c0ec2840b58",
+        "x/src/config/icons.js": "7b261e39ac429dda37a25a64525a0b7f005554a29ab1bf898f9a6075100f6b3c",
+        "x/src/config/skins.js": "0542f32e0d5c99eb57667404db67dead91a739234ffefb44e94c82bc941540b4",
+        "x/src/main.js": "9f9dbaafc3dacdb4040863ff577054997a3eea31906b38008c0d742964cb7911",
+        "x/src/meta.js": "46a637099223bdfab3c894bc2e7a6db9356d6dc13a8e0d7fdf2420f24ba71dd1",
+        "x/src/state/prefs.js": "60e7d216279f51e930c78930ac1913090f0224735f0e7d233e79900737001baa",
+        "x/src/state/view-state.js": "df359ceaefaec18440bb725980c8dab3fed706ec8326f5e75f8dc3d4d0a0ae83",
+        "x/src/styles/core-extra.css.js": "2cd41ddd532e6f28bd85c2754ca57bb95d591d2753e23a6c338c30ffb784f070",
+        "x/src/styles/dingtalk.css.js": "57e89484d554e462a5fdf6466fcef8b63bdb0ab720ca013c2525cc7745f46d92",
+        "x/src/styles/feishu.css.js": "7c2494003875bffd1c5416109d7138327fb38875e2f92d3bf7b60e34b2783038",
+        "x/src/styles/index.js": "02c57db9759bae623f4a957b30f6b54c57da4d6fcbc2361d6b293c9f90d23e1a",
+        "x/src/styles/wecom.css.js": "acde8a9ee2878f98f00d1746163cc756ed5201c2041bd3002e467ab29a03c6ae",
+        "x/src/styles/x-host.css.js": "0b93ed7a018b2cdcc7276eeabd7c7b4aefd2f0f59e80e4d45bce24f0f00644ed",
+        "x/src/theme/color-mode.js": "46d2956aa0949b1e92d0124b5cf6e37b0569b77e9550c7a6d294290e9e8df0ea",
+        "x/src/theme/favicon.js": "3663ad32f47060a484d85a2617afc26d64724d1c013806e4b2f1e3514067df88",
+        "x/src/ui/avatars.js": "d440a891d5238ebb1a6c13129fb2446b5edd8885b235d1db8c9dcbb0c0fcf4e2",
+        "x/src/ui/chat-panel.js": "9c3a90c32c78a4f8773ac207b5e61b9251fa533dea5da2cf6b809baca9dcb9ad",
+        "x/src/ui/feishu-icons.js": "60ca0cb4b722b4a60fa697e3bebd9ebb4d35d63cac77fb6cf69afa2fab6f9b98",
+        "x/src/ui/lightbox.js": "52c6d1345d4d3a0becd1ca6bd6eb07438302be3df07e69fcd93dee2dcc4efda6",
+        "x/src/ui/list-panel.js": "541ca912e453605dd4dcd464fe064c1f935de6f040eb7533f7d39799200c8648",
+        "x/src/ui/rail.js": "f0ecb37fc9d650d8fe6a8dc8460ac108bc5f801198a713bb6c672c9ad514de00",
+        "x/src/ui/shell.js": "02e233e61772ca917d6794e56caa5734ab35f91a5881e68cbdc8172287cf62f0",
+        "x/src/ui/skin-menu.js": "b123c0f4f00100c7a971c4a607c3cd50afdb3a4a367b39c31afc2448a7a9cdf4",
+        "x/src/ui/strip.js": "9287695afe4decaf14bd4fe613e9d6ff6b7be9c96bbf3a81e6c9ca6fe8454537",
+        "x/src/ui/titlebar.js": "711c6c18b4510c10fe00bcb1f100e738b267385028abc6b91601cc2913d19413",
+        "x/src/ui/toast.js": "ac6592a3491ed719aca8d2ff5cf41d3dacb1b3be174812bdea3ab512d57ca428",
+        "x/src/utils/html.js": "b189e17e479f1e5c82b6654d90a5d8833035c628ad1e5f9cd9b6ea9475610079"
+      }
+    }
+  }
+}
