@@ -136,7 +136,7 @@ async function openFixture(t, path = '/jingxuan', viewport = { width: 1420, heig
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
     const text = message.text();
-    if (message.type() === 'error' && (/^\[抖音内容工作台\]/.test(text) || /unsafe-eval/.test(text))) errors.push(text);
+    if (message.type() === 'error' && (/^\[(?:摸鱼伪装|抖音内容工作台)\]/.test(text) || /unsafe-eval/.test(text))) errors.push(text);
   });
   t.after(() => {
     assert.deepEqual(errors, [], 'The original sources render without JavaScript or CSP errors');
@@ -1209,7 +1209,7 @@ async function openMultisiteFixture(t, url) {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (entry) => {
-    if (entry.type() === 'error' && /^\[抖音内容工作台\]/.test(entry.text())) errors.push(entry.text());
+    if (entry.type() === 'error' && /^\[(?:摸鱼伪装|抖音内容工作台)\]/.test(entry.text())) errors.push(entry.text());
   });
   t.after(() => assert.deepEqual(errors, []));
   page.setDefaultTimeout(7500);

@@ -1,10 +1,10 @@
-# 抖音内容工作台
+# 摸鱼伪装
 
 桌面抖音、B 站和知乎的 Tampermonkey 用户脚本。三站使用同一套会话工作台，支持企微式和飞书式界面。站点适配层负责加载页面内容、播放和评论。
 
 ## 安装
 
-安装和更新可从 Greasy Fork 的脚本页完成。[抖音内容工作台 · Greasy Fork](https://greasyfork.org/zh-CN/scripts/607669-%E6%8A%96%E9%9F%B3%E5%86%85%E5%AE%B9%E5%B7%A5%E4%BD%9C%E5%8F%B0)
+通过脚本管理器可从 [Greasy Fork 的原脚本条目](https://greasyfork.org/zh-CN/scripts/607669) 或 [GitHub 的脚本下载地址](https://raw.githubusercontent.com/lugaorunf-max/douyin-workspace/main/dist/douyin-workspace.user.js) 安装。
 
 也可以手动安装本仓库的构建产物。
 
@@ -12,7 +12,7 @@
 2. 打开 [`dist/douyin-workspace.user.js`](dist/douyin-workspace.user.js)，复制整个文件（包括开头的元数据），替换编辑器里的默认内容，按 `Ctrl+S` 或 `⌘S` 保存。
 3. 刷新 [抖音精选](https://www.douyin.com/jingxuan)。点工作台左下角的「飞书式」或「企微式」切换界面。篡改猴菜单也提供这两种界面和本站原版。`Alt+Shift+W` 可在原版和最近使用的工作台界面之间切换。
 
-已经装过的用户可以在「已安装脚本」中打开现有的「抖音内容工作台」，用新版全文替换，再保存和刷新。工作台会记住所选的界面。
+原「抖音内容工作台」从 2.4.6 起更名为「摸鱼伪装」。已从链接安装的用户可在篡改猴中检查更新。手动安装的用户可以打开现有脚本，用新版全文替换后保存并刷新。工作台会记住所选的界面。
 
 ## 使用
 

@@ -66,9 +66,9 @@ const themeLabels = legacy
   : { wecom: '企微式', feishu: '飞书式', native: '抖音原版' };
 
 const metadata = `// ==UserScript==
-// @name         抖音内容工作台
+// @name         摸鱼伪装
 // @namespace    douyin-content-workspace
-// @version      ${legacy ? '1.2.0' : '2.4.5'}
+// @version      ${legacy ? '1.2.0' : '2.4.6'}
 // @description  ${legacy ? '在企微式会话和抖音原版间切换，保留原生播放和评论。' : '在会话工作台浏览抖音、B 站和知乎，使用原生播放和评论。'}
 // @match        https://www.douyin.com/*${legacy ? '' : '\n// @match        https://www.bilibili.com/*\n// @match        https://search.bilibili.com/*\n// @match        https://www.zhihu.com/*\n// @match        https://zhuanlan.zhihu.com/*'}
 // @noframes

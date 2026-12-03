@@ -325,7 +325,7 @@ function startDouyinWorkspace() {
     } catch (error) {
       failed = true;
       stopAdapter();
-      console.error('[抖音内容工作台] 初始化失败', error);
+      console.error('[摸鱼伪装] 初始化失败', error);
     }
   }
 
@@ -406,7 +406,7 @@ function startDouyinWorkspace() {
       scheduleRender();
       return result;
     } catch (error) {
-      console.warn('[抖音内容工作台]', error);
+      console.warn('[摸鱼伪装]', error);
       notify(failure || '抖音页面暂时没有响应。');
       return false;
     }
@@ -695,7 +695,7 @@ function startDouyinWorkspace() {
       failed = true;
       stopAdapter();
       showNative(true, '返回内容工作台');
-      console.error('[抖音内容工作台] 页面适配失败', error);
+      console.error('[摸鱼伪装] 页面适配失败', error);
     }
   }
 
