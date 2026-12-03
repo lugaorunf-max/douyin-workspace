@@ -1,8 +1,13 @@
 function renderDouyinMessageCard(item) {
   const id = workroomEscape(item.id);
   const photo = item.kind === 'image';
-  const title = workroomEscape(item.title || (photo ? '抖音图文' : '抖音视频'));
+  const title = workroomEscape(item.title || (photo ? '图文' : '视频'));
   const cover = workroomURL(item.cover ?? item.coverUrl);
+  if (['answer', 'question', 'article'].includes(item.kind)) {
+    const summary = item.summary ? `<span class="wecom-reading-summary">${workroomEscape(item.summary)}</span>` : '';
+    return `<button type="button" data-douyin-action="open-video" data-item-id="${id}" class="wecom-reading-card">
+      <strong>${title}</strong>${summary}</button>`;
+  }
   const label = photo ? '查看图文' : '打开视频及评论';
   const image = cover
     ? `<img src="${workroomEscape(cover)}" alt="" loading="lazy" referrerpolicy="no-referrer" style="display:block;width:100%;height:100%;margin:0;object-fit:cover;cursor:inherit">`

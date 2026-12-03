@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>工作台站点测试</title></head>
+<body>
+<main></main>
+<script>
+const main = document.querySelector('main');
+const firstVideo = 'BV1r5yzzGEL1';
+const secondVideo = 'BV1r5yzzGEL2';
+const submissions = [];
+window.fixture = { submissions, startupOpacity: getComputedStyle(document.documentElement).opacity };
+
+function make(tag, attrs = {}, text = '') {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
+  node.textContent = text;
+  return node;
+}
+
+function part(tag, id) {
+  const element = make(tag, id ? { id } : {});
+  return [element, element.attachShadow({ mode: 'open' })];
+}
+
+function recording() {
+  const buffer = new ArrayBuffer(44 + 16000 * 2 * 4);
+  const wav = new DataView(buffer);
+  const marker = (offset, text) => [...text].forEach((letter, index) => wav.setUint8(offset + index, letter.charCodeAt(0)));
+  marker(0, 'RIFF'); marker(8, 'WAVE'); marker(12, 'fmt '); marker(36, 'data');
+  wav.setUint32(4, buffer.byteLength - 8, true);
+  wav.setUint32(16, 16, true);
+  wav.setUint16(20, 1, true);
+  wav.setUint16(22, 1, true);
+  wav.setUint32(24, 16000, true);
+  wav.setUint32(28, 32000, true);
+  wav.setUint16(32, 2, true);
+  wav.setUint16(34, 16, true);
+  wav.setUint32(40, buffer.byteLength - 44, true);
+  return URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
+}
+
+function biliCard(id, title, author) {
+  const card = make('div', { class: 'bili-video-card' });
+  const href = `https://www.bilibili.com/video/${id}/`;
+  card.append(make('a', { href, class: 'bili-video-card__info--tit' }, title),
+    make('span', { class: 'bili-video-card__info--author' }, author));
+  return card;
+}
+
+function biliComment(id, text, author, isReply = false) {
+  const [host, root] = part(isReply ? 'bili-comment-reply-renderer' : 'bili-comment-renderer');
+  host.data = { rpid_str: id, member: { uname: author }, content: { message: text }, rcount: 1 };
+  root.append(make('div', { id: 'content' }, text));
+  return [host, root];
+}
+
+function biliThread() {
+  const [panel, panelRoot] = part('bili-comments');
+  const [thread, root] = part('bili-comment-thread-renderer');
+  const [first, firstRoot] = biliComment('100', 'B 站根评论', 'UP 观众');
+  const [replies, replyRoot] = part('bili-comment-replies-renderer');
+  const [second, secondRoot] = biliComment('101', 'B 站楼中楼', '子楼观众', true);
+  const container = make('div', { id: 'reply-container' });
+  const expand = make('button', { id: 'view-more' }, '共 1 条回复');
+  expand.onclick = () => expand.replaceWith(second);
+  replyRoot.append(expand);
+
+  function setReply(commentRoot, id, author) {
+    const [actions, actionRoot] = part('bili-comment-action-buttons-renderer');
+    const button = make('button', { id: 'reply' }, '回复');
+    button.onclick = () => {
+      const [box, boxRoot] = part('bili-comment-box');
+      const edit = make('textarea', { placeholder: `回复 @${author}：` });
+      const send = make('button', { id: 'send' }, '发布');
+      send.onclick = () => {
+        submissions.push({ id, text: edit.value });
+        const [posted] = biliComment('102', edit.value, '本地用户', true);
+        expand.remove();
+        replyRoot.append(posted);
+        container.replaceChildren();
+      };
+      boxRoot.append(edit, send);
+      container.replaceChildren(box);
+    };
+    actionRoot.append(button);
+    commentRoot.append(actions);
+  }
+  setReply(firstRoot, '100', 'UP 观众');
+  setReply(secondRoot, '101', '子楼观众');
+  root.append(first, replies, container);
+  panelRoot.append(thread);
+  return panel;
+}
+
+function biliPage() {
+  if (!location.pathname.startsWith('/video/')) {
+    main.className = 'feed2';
+    main.append(biliCard(firstVideo, 'B 站首个视频', 'B 站作者'));
+    const refresh = make('button', { class: 'roll-btn' }, '换一换');
+    refresh.onclick = () => {
+      window.fixture.refreshClicks = (window.fixture.refreshClicks || 0) + 1;
+      const next = () => main.replaceChildren(biliCard(secondVideo, 'B 站下一批视频', '第二位作者'), refresh);
+      if (new URLSearchParams(location.search).has('fixture-manual-refresh')) window.fixture.completeRefresh = next;
+      else next();
+    };
+    main.append(refresh);
+    return;
+  }
+  const player = make('div', { id: 'bilibili-player' });
+  const surface = make('div', { class: 'bpx-player-container' });
+  const video = make('video', { controls: '', preload: 'auto', width: '300', height: '170' });
+  video.src = recording();
+  const play = make('button', {}, '测试播放');
+  play.addEventListener('click', () => video.play());
+  surface.append(video);
+  player.append(surface);
+  const wrap = make('div', { id: 'playerWrap' });
+  wrap.append(player);
+  if (new URLSearchParams(window.top.location.search).has('fixture-mini-player')) {
+    // Match the native scroll-induced mini mode in a narrow embedded document.
+    document.body.style.minWidth = '1080px';
+    document.body.style.minHeight = '1600px';
+    surface.setAttribute('data-screen', 'mini');
+    surface.style.cssText = 'position:fixed;right:84px;bottom:48px;box-shadow:0 0 12px white';
+    const controls = make('div', { class: 'bpx-player-control-wrap', style: 'display:none;position:absolute;bottom:0' });
+    const bottom = make('div', { class: 'bpx-player-control-bottom', style: 'opacity:0;pointer-events:none' });
+    bottom.append(play);
+    controls.append(bottom);
+    surface.append(controls);
+  } else {
+    surface.append(play);
+  }
+  const owner = make('div', { class: 'up-info-container' });
+  owner.append(make('span', { class: 'up-name' }, 'B 站作者'));
+  main.append(make('h1', { class: 'video-title' }, 'B 站首个视频'), owner, wrap, biliThread());
+}
+
+function zhihuCard(link, title, author, metadataOnly = false) {
+  const node = make('div', { class: 'TopstoryItem' });
+  const item = make('article', { class: 'ContentItem' });
+  const heading = make('h2', { class: 'ContentItem-title' });
+  heading.append(make('a', { href: link }, title));
+  item.append(heading);
+  if (metadataOnly) item.dataset.zop = JSON.stringify({ authorName: author });
+  else if (author) item.append(make('span', { class: 'AuthorInfo-name' }, author));
+  node.append(item);
+  return node;
+}
+
+function zhihuComment(id, author, text) {
+  const row = make('div', { class: 'CommentItemV2', 'data-comment-id': id });
+  row.append(make('a', { class: 'UserLink-link', href: '/people/fixture' }, author),
+    make('div', { class: 'CommentContent' }, text));
+  return row;
+}
+
+function zhihuComments() {
+  const panel = make('section', { class: 'Comments-container' });
+  const root = zhihuComment('300', '知乎评论者', '知乎根评论');
+  const expand = make('button', {}, '展开 1 条回复');
+  const child = zhihuComment('301', '楼中楼作者', '知乎子评论');
+  expand.onclick = () => expand.replaceWith(child);
+  const reply = make('button', {}, '回复');
+  reply.onclick = () => {
+    const composer = make('div', { class: 'CommentEditorV2' });
+    const edit = make('textarea', { placeholder: '回复 @楼中楼作者' });
+    const send = make('button', {}, '发布');
+    send.onclick = () => {
+      submissions.push({ id: '301', text: edit.value });
+      root.append(zhihuComment('302', '本地用户', edit.value));
+      composer.remove();
+    };
+    composer.append(edit, send);
+    child.append(composer);
+  };
+  child.append(reply);
+  root.append(expand);
+  panel.append(root);
+  return panel;
+}
+
+function zhihuPage() {
+  if (location.pathname === '/signin') {
+    main.append(make('form', { class: 'SignFlow' }, '登录知乎'));
+    return;
+  }
+  if (location.pathname.startsWith('/p/')) {
+    const article = make('article', { class: 'Post-Main' });
+    article.append(make('h1', { class: 'Post-Title' }, '知乎专栏正文'),
+      make('section', { class: 'Post-RichText' }, '跨子域专栏正文'));
+    main.append(article);
+    return;
+  }
+  if (location.pathname.startsWith('/question/')) {
+    const answer = make('article', { class: 'AnswerItem', 'data-zop': '{"type":"answer","itemId":"5678"}' });
+    const body = make('div', { class: 'RichContent-inner' });
+    body.append(make('p', {}, '这是保留的原生回答正文。'),
+      make('img', { src: '/fixture-cover.svg', alt: '知乎原生配图', onerror: 'window.fixture.untrusted = true' }),
+      make('a', { href: 'javascript:window.fixture.untrusted = true' }, '危险链接文字'));
+    const unfold = make('button', { class: 'ContentItem-expandButton' }, '展开阅读全文');
+    unfold.onclick = () => {
+      body.append(make('blockquote', {}, '知乎原生展开后的引用'));
+      unfold.remove();
+    };
+    const comments = make('button', {}, '2 条评论');
+    comments.onclick = () => { if (!answer.querySelector('.Comments-container')) answer.append(zhihuComments()); };
+    const author = make('div', { class: 'AuthorInfo' });
+    const avatar = make('a', { class: 'UserLink-link', href: '/people/fixture' });
+    avatar.append(make('img', { class: 'Avatar', src: '/fixture-cover.svg' }));
+    author.append(avatar, make('meta', { itemprop: 'name', content: '知乎回答作者' }),
+      make('a', { class: 'UserLink-link', href: '/people/fixture' }, '知乎回答作者'));
+    answer.append(author, body, unfold, comments);
+    main.append(make('h1', { class: 'QuestionHeader-title' }, '知乎问题'), answer);
+    return;
+  }
+  if (location.pathname === '/hot') {
+    const hot = make('section', { class: 'HotItem' });
+    hot.append(make('a', { href: '/question/1234', class: 'HotItem-title' }, '知乎热榜问题'));
+    main.className = 'HotList-list';
+    main.append(hot);
+    return;
+  }
+  main.className = 'Topstory-recommend';
+  const more = make('button', {}, '加载更多');
+  more.onclick = () => {
+    more.before(zhihuCard('/question/4321', '知乎追加推荐问题', '新作者'));
+    more.remove();
+    main.append(make('p', { class: 'List-end' }, '没有更多'));
+  };
+  main.append(zhihuCard('/question/1234/answer/5678', '知乎推荐回答', '知乎回答作者', true),
+    zhihuCard('https://zhuanlan.zhihu.com/p/123456', '知乎专栏', '专栏作者', true),
+    zhihuCard('/question/2345', '未提供作者的问题'), more);
+}
+
+if (location.hostname.endsWith('bilibili.com')) biliPage();
+else zhihuPage();
+</script>
+</body>
+</html>

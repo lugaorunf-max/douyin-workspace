@@ -241,7 +241,10 @@ test('vendors the WeCom CSS and UI source byte-for-byte at the recorded commit',
     assert.equal(gitBlob(await sourceFile(path)), blob, path);
   }));
   const header = userscript.split('// ==/UserScript==')[0];
-  assert.deepEqual([...header.matchAll(/^\/\/\s*@match\s+(\S+)$/gm)].map((item) => item[1]), [`${douyin}/*`]);
+  assert.deepEqual([...header.matchAll(/^\/\/\s*@match\s+(\S+)$/gm)].map((item) => item[1]), [
+    `${douyin}/*`, 'https://www.bilibili.com/*', 'https://search.bilibili.com/*',
+    'https://www.zhihu.com/*', 'https://zhuanlan.zhihu.com/*',
+  ]);
   assert.doesNotMatch(header, /^\/\/\s*@(require|connect)\b/m);
   assert.doesNotMatch(userscript, /\bnew\s+Function\s*\(|\beval\s*\(/);
   assert.match(userscript, /Copyright \(c\) 2026 Richy/);
@@ -262,20 +265,23 @@ test('WeCom loads the original upstream styles and its layout refinement', async
 
 });
 
-test('the release only offers WeCom and Original and migrates old appearance preferences', async (t) => {
+test('the release offers WeCom, Feishu and Original and restores appearance preferences', async (t) => {
   const page = await openFixture(t);
   await expectView(page, 'wecom');
   const switching = await page.evaluate(() => [...window.fixtureMenu.keys()].filter((label) => label.startsWith('切换到')));
-  assert.deepEqual(switching, ['切换到企微式', '切换到抖音原版']);
+  assert.deepEqual(switching, ['切换到企微式', '切换到飞书式', '切换到抖音原版']);
   const settings = 'fixture-gm-douyin-content-workspace.v1.';
   await page.evaluate((prefix) => {
     localStorage.setItem(`${prefix}theme`, JSON.stringify('feishu'));
     localStorage.setItem(`${prefix}officeTheme`, JSON.stringify('library'));
   }, settings);
   await page.reload({ waitUntil: 'domcontentloaded' });
+  const feishu = await expectView(page, 'feishu');
+  assert.equal(await page.evaluate((prefix) => JSON.parse(localStorage.getItem(`${prefix}theme`)), settings), 'feishu');
+  await feishu.locator('body').press('Alt+Shift+Digit1');
   const wecom = await expectView(page, 'wecom');
-  assert.equal(await page.evaluate((prefix) => JSON.parse(localStorage.getItem(`${prefix}theme`)), settings), 'wecom');
-  await wecom.locator('body').press('Alt+Shift+2');
+  await wecom.locator('body').press('Alt+Shift+Digit2');
+  await expectView(page, 'feishu');
   assert.equal(await page.locator('iframe[data-dw-source-view]').count(), 1);
   await page.evaluate((prefix) => {
     localStorage.setItem(`${prefix}theme`, JSON.stringify('native'));
@@ -286,6 +292,144 @@ test('the release only offers WeCom and Original and migrates old appearance pre
   assert.equal(await page.evaluate((prefix) => JSON.parse(localStorage.getItem(`${prefix}officeTheme`)), settings), 'wecom');
   await page.locator('#douyin-workspace-resume').click();
   await expectView(page, 'wecom');
+});
+
+test('Feishu presents a distinct three-pane layout and keeps playback and reply drafts during theme switches', async (t) => {
+  const page = await openFixture(t, '/jingxuan?fixture=inner-expansion&native-player=compact', { width: 1350, height: 760 });
+  let view = await expectView(page, 'wecom');
+  assert.equal(await view.locator('.dw-feishu-rail-assistant').isVisible(), false);
+  await view.getByRole('button', { name: '切换到飞书式' }).click();
+  view = await expectView(page, 'feishu');
+  await view.locator('.wecom-rail .wecom-list-search input').waitFor();
+  await view.getByRole('heading', { name: '消息' }).waitFor();
+  const rail = await view.locator('.wecom-rail').boundingBox();
+  const list = await view.locator('.wecom-list-panel').boundingBox();
+  const panel = await view.locator('.wecom-chat-panel').boundingBox();
+  assert.ok(rail.width > 135 && list.width > 435);
+  assert.ok(rail.x + rail.width < list.x && list.x + list.width < panel.x);
+  for (const selector of ['.dw-feishu-rail-assistant', '.dw-feishu-pin']) {
+    const badge = view.locator(selector);
+    await badge.getByText('豆包工作', { exact: true }).waitFor();
+    const avatar = badge.locator('svg.dw-feishu-assistant-avatar');
+    assert.equal(await avatar.getAttribute('viewBox'), '0 0 24 24');
+    assert.equal(await avatar.isVisible(), true);
+  }
+  await page.setViewportSize({ width: 1127, height: 663 });
+  const referenceRail = await view.locator('.wecom-rail').boundingBox();
+  const referenceList = await view.locator('.wecom-list-panel').boundingBox();
+  const referenceChat = await view.locator('.wecom-chat-panel').boundingBox();
+  assert.ok(referenceRail.width >= 135 && referenceRail.width <= 150);
+  assert.ok(referenceList.width >= 395 && referenceList.width <= 414);
+  assert.ok(referenceChat.x >= 548 && referenceChat.x <= 566);
+  const sidebar = await view.locator('.wecom-rail').evaluate((element) => {
+    const bounds = (node) => {
+      const { x, y, width, height } = node.getBoundingClientRect();
+      return { x, y, width, height };
+    };
+    return {
+      avatar: bounds(element.querySelector('.wecom-rail-avatar')),
+      search: bounds(element.querySelector('.wecom-list-search form')),
+      rows: [...element.querySelector('.wecom-rail-items').children].map((row) => ({ ...bounds(row), text: row.querySelector('span')?.textContent })),
+      footer: [...element.querySelector('.wecom-rail-bottom').children].map(bounds),
+    };
+  });
+  assert.ok(Math.abs(sidebar.avatar.y - 42) <= 2 && sidebar.avatar.width === 27, JSON.stringify(sidebar.avatar));
+  assert.ok(Math.abs(sidebar.search.y - 81) <= 2 && Math.abs(sidebar.search.width - 131) <= 2 && sidebar.search.height === 29, JSON.stringify(sidebar.search));
+  assert.deepEqual(sidebar.rows.map(({ text }) => text), ['消息', '豆包工作', '云文档', '多维表格', '视频会议', '通讯录', '更多']);
+  assert.ok(Math.abs(sidebar.rows[0].y - 121) <= 2 && sidebar.rows.every(({ y, height }, index) =>
+    height === 29 && Math.abs(y - sidebar.rows[0].y - index * 32.5) <= 0.5), JSON.stringify(sidebar.rows));
+  assert.equal(sidebar.footer.length, 4);
+  assert.ok(sidebar.footer.every(({ width, height, y }) => width === 24 && height === 24 && Math.abs(y - 627) <= 2), JSON.stringify(sidebar.footer));
+  const selection = await railEntry(view, 'chat').evaluate((button) => {
+    const style = getComputedStyle(button);
+    return [style.backgroundColor, style.color, style.boxShadow,
+      ...[...button.querySelectorAll('svg path')].map((path) => getComputedStyle(path).fill)];
+  });
+  assert.deepEqual(selection, ['rgb(249, 250, 252)', 'rgb(26, 26, 26)', 'none', 'rgb(51, 109, 244)', 'rgb(51, 214, 193)']);
+  for (const glyph of ['cloudDocs', 'table', 'camera', 'contacts']) {
+    const icon = view.locator(`.wecom-rail-items [data-glyph="${glyph}"] svg path`).first();
+    assert.deepEqual(await icon.evaluate((path) => [getComputedStyle(path).fill, getComputedStyle(path).stroke]), ['rgb(135, 141, 149)', 'none']);
+  }
+  await view.locator('.wecom-rail-head [data-rail-key="channels"]').click();
+  await view.getByRole('heading', { name: '频道' }).waitFor();
+  await railEntry(view, 'chat').click();
+  await view.getByRole('heading', { name: '消息' }).waitFor();
+  await view.locator('body').press('Control+k');
+  assert.equal(await view.locator('.wecom-rail .wecom-list-search input').evaluate((element) => element === element.ownerDocument.activeElement), true);
+  await view.locator('.wecom-rail .wecom-list-search input').evaluate((element) => element.blur());
+  await screenshot(page, 'feishu-conversations.png');
+  await railEntry(view, 'history').click();
+  await view.locator('.wecom-chat-title').getByText('浏览记录', { exact: true }).waitFor();
+  await railEntry(view, 'chat').click();
+  await videoCard(view, firstVideo).waitFor();
+  await page.setViewportSize({ width: 1350, height: 760 });
+
+  await videoCard(view, firstVideo).click();
+  const player = inlinePlayer(view);
+  await player.locator('video').waitFor();
+  const parent = view.locator(`[data-comment-id="${commentParent}"]`);
+  await parent.locator('[data-douyin-action="expand-replies"]').click();
+  const child = view.locator(`[data-comment-id="${commentChild}"]`);
+  await child.hover();
+  await child.locator('[data-action="reply"]').click();
+  await view.getByRole('textbox', { name: '消息' }).fill('来自飞书式会话的回复');
+  await player.locator('video').evaluate((video) => { video.dataset.fixtureKeepsPlayer = 'yes'; });
+  await screenshot(page, 'feishu-video-replies.png');
+
+  await view.getByRole('button', { name: '切换到企微式' }).click();
+  const wecom = await expectView(page, 'wecom');
+  assert.equal(await wecom.locator('.dw-feishu-rail-assistant').isVisible(), false);
+  assert.equal(await wecom.getByRole('textbox', { name: '消息' }).inputValue(), '来自飞书式会话的回复');
+  assert.equal(await inlinePlayer(wecom).locator('video').getAttribute('data-fixture-keeps-player'), 'yes');
+  await wecom.getByRole('button', { name: '切换到飞书式' }).click();
+  view = await expectView(page, 'feishu');
+  await view.getByRole('button', { name: '发送', exact: true }).click();
+  await page.waitForFunction(() => window.fixture.snapshot().submissions.length === 1);
+  assert.deepEqual((await snapshot(page)).submissions, [{
+    videoId: firstVideo, text: '来自飞书式会话的回复', replyTo: commentChild,
+  }]);
+  await railEntry(view, 'contrast').click();
+  await view.locator('html.dw-feishu.wecom-dark').waitFor();
+  assert.equal(await middleItem(view, firstVideo).evaluate((row) => getComputedStyle(row).backgroundColor), 'rgb(40, 83, 76)');
+  await screenshot(page, 'feishu-dark.png');
+  await page.setViewportSize({ width: 850, height: 650 });
+  await view.locator('.wecom-list-panel .wecom-list-search input').waitFor({ state: 'attached' });
+  await view.locator('.wecom-chat-panel').waitFor();
+  await railEntry(view, 'native').click();
+  await page.locator('#douyin-workspace-resume').click();
+  await expectView(page, 'feishu');
+});
+
+test('Feishu keeps the chat visible during a full Douyin group navigation and slow feed hydration', async (t) => {
+  const page = await openFixture(t, '/jingxuan?fixture=full-group-navigation', { width: 1127, height: 642 });
+  await page.clock.install();
+  await changeView(page, '飞书式');
+  const view = await expectView(page, 'feishu');
+  const curated = view.locator('.wecom-conv[data-douyin-group="curated"]');
+  const recommended = view.locator('.wecom-conv[data-douyin-group="recommend"]');
+  const headingAvatar = view.locator('.wecom-chat-avatar.dw-feishu-group-avatar');
+  await curated.locator('.dw-feishu-group-avatar svg').waitFor();
+  await curated.click();
+  await headingAvatar.locator('svg').waitFor();
+  assert.equal((await curated.locator('svg').boundingBox()).width, 22);
+  assert.equal(await headingAvatar.locator('svg').innerHTML(), await curated.locator('svg').innerHTML());
+  await recommended.click();
+  await page.waitForURL((url) => url.searchParams.has('recommend'));
+  await view.locator('.wecom-chat-title').getByText('推荐群', { exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => window.fixture.startupOpacity), '0');
+  await view.getByText('正在加载会话…', { exact: true }).waitFor();
+
+  await page.clock.fastForward(7300);
+  await view.getByText('暂无可显示的内容', { exact: true }).waitFor();
+  assert.equal(await page.locator('html').getAttribute('data-dw-mode'), 'feishu');
+  await page.evaluate(() => window.fixture.render());
+  await videoCard(view, '7420000000000000041').waitFor();
+  await curated.click();
+  await page.waitForURL((url) => url.pathname === '/jingxuan');
+  await view.locator('.wecom-chat-title').getByText('精选群', { exact: true }).waitFor();
+  assert.deepEqual(await page.evaluate(() => [window.fixture.startupOpacity, getComputedStyle(document.documentElement).opacity]), ['0', '1']);
+  await headingAvatar.locator('svg').waitFor();
+  await screenshot(page, 'feishu-group.png');
 });
 
 test('WeCom aligns its narrower navigation with the conversation header and full-width composer', async (t) => {
@@ -303,7 +447,7 @@ test('WeCom aligns its narrower navigation with the conversation header and full
   assert.ok(Math.abs(header.x - composer.x) < 2 && Math.abs(header.width - composer.width) < 2);
   assert.equal(await view.locator('.wecom-composer').evaluate((element) => getComputedStyle(element).backgroundColor), 'rgb(255, 255, 255)');
   assert.equal(await railEntry(view, 'chat').getAttribute('aria-pressed'), 'true');
-  assert.deepEqual(await view.locator('.wecom-rail button').evaluateAll((buttons) => buttons.map((button) => button.dataset.railKey)), ['chat', 'channels']);
+  assert.deepEqual(await view.locator('.wecom-rail button').evaluateAll((buttons) => buttons.map((button) => button.dataset.railKey)), ['chat', 'channels', 'appearance']);
   assert.deepEqual(await view.locator('.wecom-rail-items > span').allTextContents(), ['邮件', '文档', '日程', '待办', '会议', '更多']);
   await page.evaluate(() => {
     const account = document.createElement('a');
@@ -1042,6 +1186,208 @@ test('WeCom reveals a reply that arrives after the old timeout inside a collapse
   assert.deepEqual((await snapshot(page)).submissions, [{
     videoId: firstVideo, text, replyTo: commentParent,
   }]);
+});
+
+async function openMultisiteFixture(t, url) {
+  const markup = (await sourceFile('tests/multisite-fixture.html')).toString('utf8');
+  const context = await browser.newContext({ viewport: { width: 1280, height: 850 } });
+  t.after(() => context.close());
+  const allowed = new Set(['www.bilibili.com', 'search.bilibili.com', 'www.zhihu.com', 'zhuanlan.zhihu.com']);
+  await context.route('**/*', (route) => {
+    const request = route.request();
+    const target = new URL(request.url());
+    if (allowed.has(target.hostname) && request.resourceType() === 'document') {
+      return route.fulfill({ contentType: 'text/html; charset=utf-8', body: markup });
+    }
+    if (allowed.has(target.hostname) && target.pathname === '/fixture-cover.svg') {
+      return route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 32"/>' });
+    }
+    return route.abort();
+  });
+  await context.addInitScript({ content: userscript });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (entry) => {
+    if (entry.type() === 'error' && /^\[抖音内容工作台\]/.test(entry.text())) errors.push(entry.text());
+  });
+  t.after(() => assert.deepEqual(errors, []));
+  page.setDefaultTimeout(7500);
+  await page.goto(url, { waitUntil: 'domcontentloaded' });
+  return page;
+}
+
+test('Bilibili keeps the original player and native shadow comment replies inside the workbench', async (t) => {
+  const page = await openMultisiteFixture(t, 'https://www.bilibili.com/');
+  const wecom = await expectView(page, 'wecom');
+  await wecom.getByRole('button', { name: '切换到飞书式' }).click();
+  const view = await expectView(page, 'feishu');
+  const first = middleItem(view, 'BV1r5yzzGEL1');
+  await first.getByText('B 站作者', { exact: true }).waitFor();
+  await view.locator('.wecom-list-body').getByRole('button', { name: '加载更多' }).click();
+  await middleItem(view, 'BV1r5yzzGEL2').getByText('第二位作者', { exact: true }).waitFor();
+  await first.click();
+  const player = inlinePlayer(view);
+  await player.getByRole('button', { name: '测试播放' }).click();
+  assert.equal(await player.locator('video').evaluate((node) => node.paused), false);
+  assert.equal(page.url(), 'https://www.bilibili.com/');
+  const root = view.locator('[data-comment-id="100"]');
+  await root.getByText('B 站根评论', { exact: true }).waitFor();
+  await root.locator('[data-douyin-action="expand-replies"]').click();
+  const child = view.locator('[data-comment-id="101"]');
+  await child.getByText('B 站楼中楼', { exact: true }).waitFor();
+  await child.hover();
+  await child.locator('[data-action="reply"]').click();
+  const compose = view.locator('.wecom-composer');
+  await compose.getByRole('textbox', { name: '消息' }).fill('B 站定向回复测试');
+  await compose.getByRole('button', { name: '发送', exact: true }).click();
+  await view.getByText('B 站定向回复测试', { exact: true }).waitFor();
+  assert.deepEqual(await player.locator('body').evaluate((body) => body.ownerDocument.defaultView.fixture.submissions),
+    [{ id: '101', text: 'B 站定向回复测试' }]);
+});
+
+test('Bilibili covers native pages while changing channels, searching, and opening a result', async (t) => {
+  const page = await openMultisiteFixture(t, 'https://www.bilibili.com/');
+  const view = await expectView(page, 'wecom');
+  const opacity = () => page.evaluate(() => [window.fixture.startupOpacity, getComputedStyle(document.documentElement).opacity]);
+  assert.deepEqual(await opacity(), ['0', '1']);
+
+  await view.getByText('B 站热门群', { exact: true }).click();
+  await page.waitForURL('**/v/popular/all');
+  await middleItem(view, 'BV1r5yzzGEL1').waitFor();
+  assert.deepEqual(await opacity(), ['0', '1']);
+  assert.equal(await view.getByRole('button', { name: '换一换', exact: true }).count(), 0);
+
+  const input = view.locator('.wecom-list-search input');
+  await input.fill('测试');
+  await input.press('Enter');
+  await page.waitForURL((url) => url.hostname === 'search.bilibili.com' && url.searchParams.get('keyword') === '测试');
+  await middleItem(view, 'BV1r5yzzGEL1').waitFor();
+  assert.deepEqual(await opacity(), ['0', '1']);
+  await middleItem(view, 'BV1r5yzzGEL1').click();
+  await page.waitForURL('https://www.bilibili.com/video/BV1r5yzzGEL1/');
+  await inlinePlayer(view).locator('video').waitFor();
+  assert.deepEqual(await opacity(), ['0', '1']);
+  assert.equal(await inlinePlayer(view).locator('body').evaluate((node) => node.ownerDocument.defaultView.fixture.startupOpacity), '1');
+
+  await view.locator('body').press('Alt+Shift+KeyW');
+  await page.locator('#douyin-workspace-resume').waitFor();
+  await page.reload();
+  await page.locator('#douyin-workspace-resume').waitFor();
+  assert.deepEqual(await opacity(), ['1', '1']);
+});
+
+test('Bilibili 换一换 uses the native control and replaces the recommendation batch in the workbench', async (t) => {
+  const address = 'https://www.bilibili.com/?fixture-manual-refresh=1';
+  const page = await openMultisiteFixture(t, address);
+  const view = await expectView(page, 'wecom');
+  await view.getByText('B 站推荐群', { exact: true }).click();
+  const refresh = view.getByRole('button', { name: '换一换', exact: true });
+  const first = middleItem(view, 'BV1r5yzzGEL1');
+  await first.waitFor();
+  await refresh.click();
+  await page.waitForFunction(() => window.fixture.refreshClicks === 1);
+  const busy = view.getByRole('button', { name: '正在换…', exact: true });
+  await busy.waitFor();
+  assert.equal(await busy.isEnabled(), false);
+  assert.equal(await first.isVisible(), true);
+  await page.evaluate(() => window.fixture.completeRefresh());
+  await middleItem(view, 'BV1r5yzzGEL2').getByText('第二位作者', { exact: true }).waitFor();
+  await first.waitFor({ state: 'detached' });
+  await view.locator('.wecom-chat-body').getByText('B 站下一批视频', { exact: true }).waitFor();
+  assert.equal(await refresh.isEnabled(), true);
+  assert.equal(await page.evaluate(() => window.fixture.refreshClicks), 1);
+  assert.equal(page.url(), address);
+});
+
+test('Bilibili mini mode still fills the embedded viewport and keeps native controls usable', async (t) => {
+  const page = await openMultisiteFixture(t, 'https://www.bilibili.com/?fixture-mini-player=1');
+  await page.setViewportSize({ width: 1147, height: 575 });
+  const view = await expectView(page, 'wecom');
+  await middleItem(view, 'BV1r5yzzGEL1').click();
+  const player = inlinePlayer(view);
+  await player.locator('[data-dw-inline-player] video').waitFor();
+  const geometry = await player.locator('html').evaluate((root) => {
+    const box = root.querySelector('.bpx-player-container').getBoundingClientRect();
+    const video = root.querySelector('video');
+    const { defaultView: win } = root.ownerDocument;
+    return {
+      x: box.x, y: box.y, width: box.width, height: box.height,
+      viewport: [win.innerWidth, win.innerHeight], client: [root.clientWidth, root.clientHeight],
+      overflow: [win.getComputedStyle(root).overflow, win.getComputedStyle(root.ownerDocument.body).overflow],
+      fit: win.getComputedStyle(video).objectFit,
+    };
+  });
+  assert.ok(Math.abs(geometry.x) < 1 && Math.abs(geometry.y) < 1, JSON.stringify(geometry));
+  assert.ok(Math.abs(geometry.width - geometry.viewport[0]) < 1);
+  assert.ok(Math.abs(geometry.height - geometry.viewport[1]) < 1);
+  assert.deepEqual(geometry.client, geometry.viewport);
+  assert.deepEqual(geometry.overflow, ['hidden', 'hidden']);
+  assert.equal(geometry.fit, 'contain');
+  await player.locator('.bpx-player-container').hover();
+  await player.getByRole('button', { name: '测试播放' }).click();
+  assert.equal(await player.locator('video').evaluate((node) => node.paused), false);
+  await view.getByText('B 站根评论', { exact: true }).waitFor();
+});
+
+test('Zhihu retains its feed across details, renders safe reading content and sends native replies', async (t) => {
+  const page = await openMultisiteFixture(t, 'https://www.zhihu.com/');
+  const view = await expectView(page, 'wecom');
+  const first = middleItem(view, 'answer:5678');
+  await first.getByText('知乎回答作者', { exact: true }).waitFor();
+  await middleItem(view, 'question:2345').getByText('未提供作者的问题', { exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => window.fixture.startupOpacity), '0');
+  await view.locator('.wecom-list-body').getByRole('button', { name: '加载更多' }).click();
+  await middleItem(view, 'question:4321').getByText('新作者', { exact: true }).waitFor();
+  await first.click();
+  await page.waitForURL('**/question/1234/answer/5678');
+  const reading = view.locator('.wecom-reading-body');
+  await reading.getByText('这是保留的原生回答正文。', { exact: true }).waitFor();
+  assert.deepEqual(await page.evaluate(() => [window.fixture.startupOpacity, getComputedStyle(document.documentElement).opacity]), ['0', '1']);
+  await view.locator('.wecom-detail-work > .wecom-detail-name + .wecom-detail-media').waitFor();
+  assert.equal(await view.locator('.wecom-detail-name').textContent(), '知乎回答作者');
+  assert.notEqual(await reading.evaluate((node) => getComputedStyle(node).backgroundColor), 'rgba(0, 0, 0, 0)');
+  assert.equal(await reading.evaluate((node) => getComputedStyle(node).borderTopLeftRadius), '10px');
+  assert.equal(await reading.locator('a').getAttribute('href'), null);
+  assert.equal(await reading.locator('img').getAttribute('onerror'), null);
+  await reading.getByRole('button', { name: '展开全文' }).click();
+  await reading.getByText('知乎原生展开后的引用', { exact: true }).waitFor();
+  await view.getByRole('button', { name: '切换到飞书式' }).click();
+  const feishu = await expectView(page, 'feishu');
+  await feishu.locator('.wecom-reading-body').getByText('知乎原生展开后的引用', { exact: true }).waitFor();
+  await feishu.getByRole('button', { name: '切换到企微式' }).click();
+  await middleItem(view, 'article:123456').waitFor();
+  const root = view.locator('[data-comment-id="300"]');
+  await root.getByText('知乎根评论', { exact: true }).waitFor();
+  await root.locator('[data-douyin-action="expand-replies"]').click();
+  const child = view.locator('[data-comment-id="301"]');
+  await child.getByText('知乎子评论', { exact: true }).waitFor();
+  await child.hover();
+  await child.locator('[data-action="reply"]').click();
+  const compose = view.locator('.wecom-composer');
+  await compose.getByRole('textbox', { name: '消息' }).fill('知乎定向回复测试');
+  await compose.getByRole('button', { name: '发送', exact: true }).click();
+  await view.getByText('知乎定向回复测试', { exact: true }).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.fixture.submissions), [{ id: '301', text: '知乎定向回复测试' }]);
+  await middleItem(view, 'article:123456').click();
+  await page.waitForURL('https://zhuanlan.zhihu.com/p/123456');
+  await reading.getByText('跨子域专栏正文', { exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => window.fixture.startupOpacity), '0');
+});
+
+test('the shared channel selector switches from Bilibili to Zhihu and leaves sign-in native', async (t) => {
+  const page = await openMultisiteFixture(t, 'https://www.bilibili.com/');
+  const view = await expectView(page, 'wecom');
+  await railEntry(view, 'channels').click();
+  await view.getByText('知乎', { exact: true }).click();
+  await page.waitForURL('https://www.zhihu.com/');
+  await view.getByText('知乎热榜群', { exact: true }).click();
+  await page.waitForURL('https://www.zhihu.com/hot');
+  await middleItem(view, 'question:1234').getByText('知乎热榜问题').waitFor();
+  await page.goto('https://www.zhihu.com/signin');
+  await page.locator('.SignFlow').waitFor();
+  assert.equal(await page.evaluate(() => window.fixture.startupOpacity), '1');
+  assert.equal(await page.locator('#douyin-workspace:not([hidden])').count(), 0);
 });
 
 test('gallery attachments still open Douyin’s original photo player', async (t) => {

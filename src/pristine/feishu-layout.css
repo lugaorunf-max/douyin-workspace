@@ -1,0 +1,361 @@
+html.wecom-im-theme.dw-feishu {
+  --wc-nav: clamp(142px, 13vw, 234px);
+  --wc-list: clamp(292px, 36.5vw, 550px);
+  --wc-font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --wc-bg: #fafbfd;
+  --wc-text: #212a38;
+  --wc-text-2: #495768;
+  --wc-text-3: #687789;
+  --wc-accent: #4159a5;
+  --wc-hover: #eef2f8;
+  --wc-bubble-other: #edf1f7;
+  --wc-bubble-me: #e4ebfd;
+  --dw-wc-header: 62px;
+  --dw-wc-divider: #dae2ed;
+  --dw-wc-ink: var(--wc-accent);
+  --dw-fs-frame: #e1e8f2;
+  --dw-fs-rail: linear-gradient(155deg, #e9f1f8 0%, #e3ecf5 47%, #dfe5f0 100%);
+  --dw-fs-rail-ink: #34465a;
+  --dw-fs-rail-icon: #878d95;
+  --dw-fs-rail-active: #f9fafc;
+  --dw-fs-rail-active-ink: #1a1a1a;
+  --dw-fs-rail-control: #d9e3ef;
+  --dw-fs-rail-outline: #98abc6;
+  --dw-fs-rail-avatar: #e0effd;
+  --dw-fs-profile-ink: #6c89ae;
+  --dw-fs-selection: #e8edfc;
+  --dw-fs-strong: #334787;
+  --dw-fs-gap: 6px;
+  background: var(--dw-fs-frame);
+}
+
+html.wecom-im-theme.dw-feishu.wecom-dark {
+  --wc-bg: #1c2c30;
+  --wc-surface-1: var(--wc-bg);
+  --wc-surface-2: #23383e;
+  --wc-text: #e3efed;
+  --wc-text-2: #b8cecb;
+  --wc-text-3: #a5bcb9;
+  --wc-accent: #7ee0c7;
+  --wc-bubble-other: #2a4046;
+  --wc-bubble-me: #234e47;
+  --wc-divider: #395058;
+  --dw-wc-divider: var(--wc-divider);
+  --dw-fs-frame: #122327;
+  --dw-fs-rail: #172f38;
+  --dw-fs-rail-ink: #d5e8eb;
+  --dw-fs-rail-icon: #b7d0d3;
+  --dw-fs-rail-active: #35636a;
+  --dw-fs-rail-active-ink: #f0fffc;
+  --dw-fs-rail-control: #304f59;
+  --dw-fs-rail-outline: #658a8f;
+  --dw-fs-rail-avatar: #2c6e73;
+  --dw-fs-profile-ink: #d5e8eb;
+  --dw-fs-selection: #28534c;
+  --dw-fs-strong: #c9f2e8;
+}
+
+html.wecom-im-theme.dw-feishu,
+html.wecom-im-theme.dw-feishu body { background: var(--dw-fs-frame) !important; }
+
+.dw-feishu :is(.wecom-rail, .wecom-list-panel, .wecom-chat-panel) {
+  top: var(--dw-fs-gap);
+  bottom: var(--dw-fs-gap);
+  overflow: hidden;
+  border: 0;
+  border-radius: 13px;
+}
+
+html.wecom-im-theme.dw-feishu .wecom-rail {
+  inset: 0 auto 0 0;
+  width: calc(var(--wc-nav) - 2px);
+  padding: 38px 0 12px;
+  border-radius: 0 13px 13px 0;
+  background: var(--dw-fs-rail) !important;
+}
+
+.dw-feishu .wecom-rail-head {
+  height: 34px;
+  flex-basis: 34px;
+  justify-content: space-between;
+  padding: 0 11px;
+}
+
+.dw-feishu .wecom-rail-head .me-chip { width: 27px; height: 27px; flex-basis: 27px; }
+.dw-feishu .wecom-rail .wecom-rail-avatar { width: 27px; height: 27px; border-radius: 50%; background: var(--dw-fs-rail-avatar) !important; }
+.dw-feishu .wecom-rail-avatar > span > span { display: none; }
+.dw-feishu .dw-feishu-profile-icon { display: block; width: 14px; height: 14px; color: var(--dw-fs-profile-ink); }
+.dw-feishu .wecom-rail-items { gap: 3.5px; padding: 2.5px 7px 0; }
+.dw-feishu .wecom-rail-bottom { display: flex; gap: 7px; padding: 0 13px; }
+
+html.wecom-im-theme.dw-feishu .wecom-rail-item {
+  --dw-wc-rail-row: 29px;
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 0 8px;
+  line-height: 1.15;
+  font-size: 13px;
+  color: var(--dw-fs-rail-ink) !important;
+  text-align: start;
+}
+
+html.wecom-im-theme.dw-feishu .wecom-rail-item svg {
+  width: 17px;
+  height: 17px;
+  color: var(--dw-fs-rail-icon) !important;
+  padding: 0;
+  background: none;
+}
+
+html.wecom-im-theme.dw-feishu .wecom-rail-item.active {
+  color: var(--dw-fs-rail-active-ink) !important;
+  background: var(--dw-fs-rail-active) !important;
+  box-shadow: none;
+}
+html.wecom-im-theme.dw-feishu .wecom-rail-item[data-rail-key="chat"].active { font-weight: 650; }
+html.wecom-im-theme.dw-feishu .wecom-rail-item.active svg { color: currentColor !important; }
+
+.dw-feishu .wecom-rail-badge { top: 7px; right: 8px; min-width: 17px; height: 14px; line-height: 14px; box-shadow: none; }
+html.wecom-im-theme.dw-feishu .wecom-rail-head .wecom-rail-item,
+html.wecom-im-theme.dw-feishu .wecom-rail-bottom .wecom-rail-item {
+  flex: 0 0 24px;
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 7px;
+}
+.dw-feishu :is(.wecom-rail-head, .wecom-rail-bottom) .wecom-rail-item > span { display: none !important; }
+.dw-feishu .wecom-rail-head .wecom-rail-item svg { width: 20px; height: 20px; }
+.dw-feishu .wecom-rail-bottom .wecom-rail-item svg { width: 14px; height: 14px; }
+html.wecom-im-theme.dw-feishu .wecom-rail-bottom .wecom-rail-item { background: var(--dw-fs-rail-control); }
+.dw-feishu .wecom-rail-item[data-rail-key="appearance"] { border: 1px solid var(--dw-fs-rail-outline); }
+
+html.wecom-im-theme.dw-feishu .wecom-list-panel {
+  width: calc(var(--wc-list) - var(--dw-fs-gap));
+  background: var(--wc-bg) !important;
+}
+
+.dw-feishu-list-heading {
+  display: flex;
+  align-items: center;
+  flex: 0 0 44px;
+  margin: 0;
+  padding: 0 22px;
+  border-bottom: 1px solid var(--dw-wc-divider);
+  font: 650 21px/1.15 var(--wc-font);
+  color: var(--wc-text);
+}
+
+.dw-feishu-list-heading::before {
+  content: '';
+  width: 4px;
+  height: 17px;
+  margin-inline-end: 10px;
+  border-radius: 2px;
+  background: var(--wc-accent);
+}
+.dw-feishu-list-heading[hidden], .dw-feishu-pin[hidden] { display: none; }
+.dw-feishu .dw-feishu-rail-assistant { cursor: default; }
+.dw-feishu .dw-feishu-rail-assistant:hover { background: transparent; }
+.dw-feishu .dw-feishu-assistant-avatar { border-radius: 50%; flex: none; }
+html.wecom-im-theme.dw-feishu .dw-feishu-rail-assistant .dw-feishu-assistant-avatar { width: 16px; height: 16px; }
+.dw-feishu-pin {
+  display: grid;
+  flex: none;
+  align-self: flex-start;
+  justify-items: center;
+  gap: 3px;
+  margin: 3px 14px 0;
+  padding: 4px 6px 5px;
+  color: var(--wc-text-2);
+  font-size: 11px;
+}
+.dw-feishu-pin .dw-feishu-assistant-avatar { width: 33px; height: 33px; }
+.dw-feishu .wecom-list-search { height: 44px; flex-basis: 44px; border: 0; }
+.dw-feishu .wecom-rail .wecom-list-search { margin-top: 2px; padding: 0 7px; }
+.dw-feishu .wecom-rail .wecom-list-add { display: none; }
+html.wecom-im-theme.dw-feishu .wecom-rail .wecom-list-search form {
+  min-width: 0;
+  height: 29px;
+  padding: 0 9px;
+  color: var(--dw-fs-rail-ink) !important;
+  background: var(--dw-fs-rail-control) !important;
+  box-shadow: inset 0 0 0 1px rgb(72 95 127 / 13%);
+  border-radius: 7px;
+}
+html.wecom-im-theme.dw-feishu .wecom-rail .wecom-list-search form :is(input, svg),
+html.wecom-im-theme.dw-feishu .wecom-rail .wecom-list-search form input::placeholder {
+  color: var(--dw-fs-rail-ink) !important;
+}
+.dw-feishu .wecom-rail .wecom-list-search form:focus-within { outline: 2px solid var(--wc-accent); }
+.dw-feishu .dw-feishu-search-key:not([hidden]) {
+  flex: none;
+  padding: 1px 3px;
+  border-radius: 4px;
+  color: var(--dw-fs-rail-icon);
+  font: 10px/1.3 var(--wc-font);
+  white-space: nowrap;
+}
+.dw-feishu .wecom-list-body { padding: 8px; }
+
+.dw-feishu .wecom-conv {
+  min-height: 54px;
+  margin-block-end: 2px;
+  padding: 7px 13px;
+  border-radius: 9px;
+  gap: 10px;
+  transition: none;
+}
+
+.dw-feishu .wecom-conv::after { left: 58px; }
+.dw-feishu .wecom-conv-avatar { width: 34px; height: 34px; border-radius: 50%; }
+.dw-feishu .wecom-conv-info { grid-template-columns: minmax(0, 1fr) auto auto; row-gap: 4px; }
+.dw-feishu .wecom-conv-title { grid-area: 1 / 1; }
+.dw-feishu .wecom-conv-time { grid-area: 1 / 2 / 2 / 3; }
+.dw-feishu .wecom-conv-msg { grid-area: 2 / 1 / 3 / 3; }
+.dw-feishu .wecom-conv-badge { grid-area: 1 / 3 / 3 / 4; align-self: center; }
+.dw-feishu .wecom-conv-name { color: var(--wc-text); font-size: 14px; font-weight: 550; }
+.dw-feishu .wecom-conv-msg, .dw-feishu .wecom-conv-time { color: var(--wc-text-3); }
+html.wecom-im-theme.dw-feishu .wecom-conv.active { background: var(--dw-fs-selection) !important; }
+.dw-feishu .wecom-conv.active::before {
+  position: absolute;
+  inset: 12px auto 12px 0;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--wc-accent);
+  content: '';
+}
+html.wecom-im-theme.dw-feishu .wecom-conv.active .wecom-conv-name { color: var(--dw-fs-strong) !important; }
+html.wecom-im-theme.dw-feishu .wecom-conv.active :is(.wecom-conv-msg, .wecom-conv-time) { color: var(--wc-text-2) !important; }
+
+.dw-feishu .wecom-chat-panel { right: var(--dw-fs-gap); }
+html.wecom-im-theme.dw-feishu.wecom-members-open .wecom-chat-panel { right: calc(var(--wc-members) + var(--dw-fs-gap)); }
+html.wecom-im-theme.dw-feishu :is(.wecom-chat-panel, .wecom-chat-header, .wecom-chat-body, .wecom-composer) {
+  background: var(--wc-bg) !important;
+}
+.dw-feishu .wecom-chat-header { padding-inline: 20px; border-color: var(--dw-wc-divider); }
+.dw-feishu .wecom-chat-title { color: var(--wc-text); font-size: 18px; }
+.dw-feishu .wecom-chat-sub { color: var(--wc-text-3); }
+.dw-feishu .wecom-chat-avatar:not(:empty) {
+  display: grid !important;
+  place-items: center;
+  width: 37px;
+  height: 37px;
+  border-radius: 50%;
+  background: var(--dw-fs-selection);
+  color: var(--dw-fs-strong);
+}
+.dw-feishu .wecom-chat-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.dw-feishu .wecom-chat-avatar svg { width: 20px; height: 20px; }
+html.wecom-im-theme.dw-feishu .dw-feishu-group-avatar {
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: linear-gradient(135deg, #7565ec, #927eef) !important;
+}
+.dw-feishu .dw-feishu-group-avatar svg { width: 22px; height: 22px; }
+.dw-feishu .wecom-chat-body { padding-inline: clamp(16px, 2vw, 30px); }
+.dw-feishu .wecom-msg-avatar { width: 32px; height: 32px; border-radius: 50%; }
+html.wecom-im-theme.dw-feishu .wecom-msg-other .wecom-msg-bubble { background: var(--wc-bubble-other) !important; }
+html.wecom-im-theme.dw-feishu .wecom-msg-me .wecom-msg-bubble { background: var(--wc-bubble-me) !important; }
+.dw-feishu .wecom-msg .wecom-msg-bubble { padding: 10px 14px; border-radius: 4px 12px 12px !important; }
+.dw-feishu .wecom-msg-me .wecom-msg-bubble { border-radius: 12px 4px 12px 12px !important; }
+.dw-feishu .wecom-msg-meta { color: var(--wc-text-3); }
+html.wecom-im-theme.dw-feishu .wecom-reply-reference {
+  background: var(--dw-fs-selection) !important;
+  border-left-color: var(--wc-accent) !important;
+}
+html.wecom-im-theme.dw-feishu .wecom-reply-reference-label { color: var(--dw-fs-strong) !important; }
+
+.dw-feishu .wecom-composer { padding: 8px clamp(12px, 2vw, 26px) 14px; border: 0; }
+.dw-feishu .wecom-group-comments .wecom-composer { padding: 6px 8px 10px; }
+.dw-feishu .wecom-composer :is(.wecom-composer-card, .wecom-composer-card:hover) {
+  min-height: auto;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(5, auto);
+  align-items: center;
+  column-gap: 2px;
+  padding: 3px 7px;
+  border: 1px solid var(--dw-wc-divider);
+  border-radius: 10px;
+  background: var(--wc-bg);
+}
+.dw-feishu .wecom-composer .wecom-composer-card:focus-within { outline-color: var(--wc-accent); }
+.dw-feishu .wecom-composer-tools { display: contents; }
+.dw-feishu .wecom-composer-tools .wecom-composer-decoration { display: none; }
+.dw-feishu .wecom-composer-tools > button { grid-row: 2; }
+.dw-feishu .wecom-composer-tools .wecom-compose-status { grid-area: 3 / 1 / 4 / -1; text-align: start; }
+.dw-feishu .wecom-compose-status:not(:empty) { padding: 3px 8px 5px; }
+.dw-feishu .wecom-composer .wecom-reply-target {
+  grid-area: 1 / 1 / 2 / -1;
+  margin: 4px 3px 0;
+  border-left-color: var(--wc-accent);
+  background: var(--dw-fs-selection);
+  color: var(--wc-text-2);
+}
+.dw-feishu .wecom-composer textarea.wecom-chat-compose {
+  grid-area: 2 / 1;
+  box-sizing: border-box;
+  min-height: 40px;
+  width: 100%;
+  height: 46px;
+  padding: 13px 8px 8px;
+  font-size: 14px;
+  line-height: 20px;
+  resize: none;
+  background: none;
+  color: var(--wc-text);
+  caret-color: var(--wc-accent);
+}
+.dw-feishu .wecom-composer textarea.wecom-chat-compose:disabled { -webkit-text-fill-color: var(--wc-text-3); }
+.dw-feishu .wecom-composer textarea.wecom-chat-compose::placeholder { color: var(--wc-text-3); }
+.dw-feishu .wecom-composer-emoji { inset: auto 8px calc(100% + 5px) auto; z-index: 431; }
+.dw-feishu .wecom-composer .wecom-send-btn { padding-inline: 10px; background: var(--wc-bubble-other); color: var(--wc-text-3); }
+html.wecom-im-theme.dw-feishu .wecom-composer .wecom-send-btn:not(:disabled) {
+  color: var(--dw-fs-strong) !important;
+  background: var(--dw-fs-selection) !important;
+}
+
+@media (max-width: 1230px) {
+  .dw-feishu .wecom-chat-panel[data-douyin-group-comments-open] > .wecom-chat-body { margin-inline-end: 0; }
+  .dw-feishu .wecom-group-comments { max-width: 94%; box-shadow: -6px 0 20px #0002; }
+}
+
+@media (max-width: 1100px) {
+  html.wecom-im-theme.dw-feishu.wecom-members-open .wecom-chat-panel { right: var(--dw-fs-gap); }
+}
+
+@media (max-width: 1079px) {
+  html.wecom-im-theme.dw-feishu { --wc-nav: 66px !important; }
+  html.wecom-im-theme.dw-feishu .wecom-rail { padding-top: 8px; }
+  .dw-feishu .wecom-rail-head { height: 62px; flex-basis: 62px; flex-direction: column; gap: 4px; padding: 0; }
+  .dw-feishu .wecom-rail-bottom { justify-content: center; flex-wrap: wrap; gap: 3px; padding: 0 3px; }
+  html.wecom-im-theme.dw-feishu .wecom-rail-item { justify-content: center; padding: 0; }
+  html.wecom-im-theme.dw-feishu .wecom-rail-item > span:not(.wecom-rail-badge) { display: none !important; }
+  .dw-feishu .wecom-rail .wecom-rail-badge { top: 3px; right: 2px; }
+}
+
+@media (max-width: 1000px) {
+  html.wecom-im-theme.dw-feishu.wecom-locked .wecom-list-panel {
+    width: calc(100% - var(--wc-nav) - var(--dw-fs-gap));
+  }
+}
+
+@media (max-width: 520px) {
+  html.wecom-im-theme.dw-feishu { --dw-fs-gap: 4px; --dw-wc-header: 54px; --wc-nav: 51px !important; }
+  .dw-feishu .wecom-rail-head .me-chip, .dw-feishu .wecom-rail .wecom-rail-avatar { width: 29px; height: 29px; }
+  .dw-feishu .wecom-chat-header { padding-inline: 8px; }
+  .dw-feishu .wecom-chat-avatar:not(:empty) { width: 28px; height: 28px; }
+  .dw-feishu .wecom-chat-title { font-size: 15px; }
+  .dw-feishu .wecom-composer-tools button[data-composer-action="channels"] { display: none; }
+  .dw-feishu .wecom-composer :is(.wecom-composer-card, .wecom-composer-card:hover) { grid-template-columns: minmax(0, 1fr) repeat(4, auto); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dw-feishu :is(.wecom-chat-panel, .wecom-composer-card) { transition: none; }
+}

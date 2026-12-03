@@ -1,11 +1,15 @@
 // ==UserScript==
 // @name         抖音内容工作台
 // @namespace    douyin-content-workspace
-// @version      2.2.26
-// @description  在企微式会话和抖音原版间切换，保留原生播放和评论。
+// @version      2.4.5
+// @description  在会话工作台浏览抖音、B 站和知乎，使用原生播放和评论。
 // @match        https://www.douyin.com/*
+// @match        https://www.bilibili.com/*
+// @match        https://search.bilibili.com/*
+// @match        https://www.zhihu.com/*
+// @match        https://zhuanlan.zhihu.com/*
 // @noframes
-// @run-at       document-idle
+// @run-at       document-start
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_registerMenuCommand
@@ -65,10 +69,40 @@ SOFTWARE.
 (() => {
 'use strict';
 const USE_PRISTINE_VIEWS = true;
-const WORKSPACE_THEME_LABELS = {"wecom":"企微式","native":"抖音原版"};
+const WORKSPACE_THEME_LABELS = {"wecom":"企微式","feishu":"飞书式","native":"抖音原版"};
 const NATIVE_CSS = "/* Keep the original scrollers and their pagination geometry. Only place the\n   current player inside the workbench's transparent preview opening. */\nhtml[data-dw-mode]:not([data-dw-fullscreen]) [data-dw-layout-path] {\n  overflow: visible !important;\n  clip-path: none !important;\n  contain: none !important;\n}\n\n/* Keep the selected player above Douyin's preloaded modal and slide layers.\n   The workspace iframe is one layer higher and exposes the player's slot. */\nhtml[data-dw-mode]:not([data-dw-fullscreen]):has([data-dw-player-placed]:not([data-dw-player-suppressed])) [data-dw-layout-path] {\n  z-index: 2147482999 !important;\n}\n\nhtml[data-dw-mode]:not([data-dw-fullscreen]) [data-dw-player-placed] {\n  position: fixed !important;\n  inset: var(--dw-player-top, 0px) auto auto var(--dw-player-left, 0px) !important;\n  width: var(--dw-player-width) !important;\n  height: var(--dw-player-height) !important;\n  max-width: none !important;\n  max-height: none !important;\n  margin: 0 !important;\n  transform: none !important;\n  box-sizing: border-box !important;\n  overflow: hidden !important;\n  border-radius: var(--dw-player-radius, 12px) !important;\n  clip-path: var(--dw-player-clip, none) !important;\n  background: #111721 !important;\n  z-index: 8 !important;\n}\n\nhtml[data-dw-mode]:not([data-dw-fullscreen]) [data-dw-player-suppressed] {\n  opacity: 0 !important;\n  pointer-events: none !important;\n  clip-path: inset(50%) !important;\n}\n\n/* For video previews, the workbench shows only the native frame and controls.\n   Preserve the Douyin nodes so its playback state and event handlers stay live. */\nhtml[data-dw-mode]:not([data-dw-fullscreen]) [data-dw-player-track]\n  > :not([data-dw-player-track], [data-dw-player-placed], [id^=\"login-full-panel-\"],\n    :has([id^=\"login-full-panel-\"], #douyin_login_comp_flat_panel_title)) {\n  opacity: 0 !important;\n  pointer-events: none !important;\n}\n\nhtml[data-dw-mode]:not([data-dw-fullscreen]) [data-dw-player-compact] {\n  isolation: isolate !important;\n}\n\nhtml[data-dw-mode]:not([data-dw-fullscreen]) [data-dw-player-compact] * {\n  visibility: hidden !important;\n}\n\nhtml[data-dw-mode]:not([data-dw-fullscreen]) [data-dw-player-compact]\n  :is(video, xg-controls, .xgplayer-controls, .douyin-player-controls, [data-e2e=\"video-controls\"]),\nhtml[data-dw-mode]:not([data-dw-fullscreen]) [data-dw-player-compact]\n  :is(xg-controls, .xgplayer-controls, .douyin-player-controls, [data-e2e=\"video-controls\"]) * {\n  visibility: visible !important;\n}\n\nhtml[data-dw-mode]:not([data-dw-fullscreen]) [data-dw-player-compact]\n  :is(\n    [data-e2e=\"video-player-auto-play\"],\n    [data-e2e=\"video-player-share\"],\n    [data-e2e=\"video-share-container\"],\n    .xgplayer-immersive-switch-setting,\n    .xgplayer-watch-later,\n    .xgplayer-page-full-screen,\n    .xgplayer-time-action-tip,\n    .xgTips\n  ) {\n  display: none !important;\n}\n\n/* The original panel still provides the scroll geometry, data, and editor.\n   Match its enclosing sidecar too, since the adapter can mark just its list. */\nhtml[data-dw-mode]:not([data-dw-fullscreen])\n  :is(\n    [data-dw-native-comments],\n    :is(#videoSideCard, #videoSideBar):has([data-dw-native-comments])\n  ):not(\n    [data-dw-native-player],\n    [data-dw-native-comments-interactive],\n    :has([data-dw-native-player], [data-dw-native-comments-interactive])\n  ) {\n  opacity: 0 !important;\n  pointer-events: none !important;\n}\n\nhtml[data-dw-mode]:not([data-dw-fullscreen]) [data-dw-player-placed] > xg-video-container {\n  inset: 0 !important;\n  width: 100% !important;\n  height: 100% !important;\n}\n\nhtml[data-dw-mode]:not([data-dw-fullscreen]) [data-dw-player-placed] xg-video-container video {\n  inset: 0 !important;\n  margin: 0 !important;\n  width: 100% !important;\n  height: 100% !important;\n  object-fit: contain !important;\n}\n\n#douyin-workspace-resume {\n  position: fixed;\n  z-index: 2147483000;\n  bottom: 20px;\n  right: 20px;\n  padding: 8px 15px;\n  border: 1px solid #b1c9c9;\n  border-radius: 20px;\n  background: #f2fbf9;\n  color: #153c3d;\n  box-shadow: 0 2px 12px #12292b26;\n  cursor: pointer;\n  font: 600 13px/1.4 system-ui, sans-serif;\n}\n\n#douyin-workspace-resume:focus-visible {\n  outline: 2px solid #1b776f;\n  outline-offset: 3px;\n}\n\nhtml[data-dw-fullscreen]:not([data-dw-inline-fullscreen]) #douyin-workspace,\nhtml[data-dw-fullscreen] #douyin-workspace-resume {\n  visibility: hidden !important;\n}\n";
 // The host remains in charge of loading, navigation, playback, and submitting comments.
 // This adapter only reads or operates the ordinary controls exposed in the current page.
+function videoIdentity(url) {
+  if (!url) return null;
+  const detailId = url.searchParams.get("modal_id");
+  const match = url.pathname.match(/\/(video|note|slides)\/(\d+)(?:\/|$)/);
+  if (match) return { id: match[2], kind: match[1] === "video" ? "video" : "image" };
+  if (detailId && /^\d+$/.test(detailId)) return { id: detailId, kind: "" };
+  return null;
+}
+
+function douyinRoute(url) {
+  if (!url) return { kind: "other", channel: "", query: "", detailId: "" };
+  const path = url.pathname;
+  const detailId = videoIdentity(url)?.id || "";
+  const searchMatch = path.match(/^\/(?:root\/)?search\/(.*)/);
+  if (searchMatch) {
+    let query = searchMatch[1];
+    try { query = decodeURIComponent(query); } catch { /* browser URL contains literal percent characters */ }
+    return { kind: "search", channel: "search", query, detailId };
+  }
+  if (path === "/" && url.searchParams.has("recommend")) {
+    return { kind: "recommend", channel: "recommend", query: "", detailId };
+  }
+  if (path.startsWith("/jingxuan") || path === "/") {
+    const subpath = path.replace(/^\/jingxuan\/?/, "").replace(/\/$/, "");
+    return { kind: "curated", channel: subpath ? "curated:" + subpath : "curated", query: "", detailId };
+  }
+  if (detailId) return { kind: "detail", channel: "curated", query: "", detailId };
+  return { kind: "other", channel: "", query: "", detailId: "" };
+}
+
 function createDouyinAdapter(onChange, page = window) {
   const { document, location, history, HTMLInputElement, HTMLTextAreaElement } = page;
   const workOrigin = "https://www.douyin.com";
@@ -244,15 +278,6 @@ function createDouyinAdapter(onChange, page = window) {
     }
   }
 
-  function videoIdentity(url) {
-    if (!url) return null;
-    const detailId = url.searchParams.get("modal_id");
-    const match = url.pathname.match(/\/(video|note|slides)\/(\d+)(?:\/|$)/);
-    if (match) return { id: match[2], kind: match[1] === "video" ? "video" : "image" };
-    if (detailId && /^\d+$/.test(detailId)) return { id: detailId, kind: "" };
-    return null;
-  }
-
   function mediaUrl(root) {
     const link = root.matches?.('[href]') ? root : query(root, [
       '.jingxuanVideoCard[href]', 'a[href*="/video/"]', 'a[href*="/note/"]',
@@ -295,25 +320,12 @@ function createDouyinAdapter(onChange, page = window) {
 
   function routes() {
     const url = address();
-    if (!url) return { kind: "other", channel: "", query: "", detailId: "" };
-    const path = url.pathname;
-    const detailId = videoIdentity(url)?.id || "";
-    const searchMatch = path.match(/^\/(?:root\/)?search\/(.*)/);
-    if (searchMatch) {
-      let queryText = searchMatch[1];
-      try { queryText = decodeURIComponent(queryText); } catch { /* browser URL contains literal percent characters */ }
-      return { kind: "search", channel: "search", query: queryText, detailId };
+    const route = douyinRoute(url);
+    if (route.kind === "curated") {
+      const mapped = [...channelsById.values()].find((channel) => channel.href === url.pathname);
+      if (mapped) route.channel = mapped.id;
     }
-    if (path === "/" && url.searchParams.has("recommend")) {
-      return { kind: "recommend", channel: "recommend", query: "", detailId };
-    }
-    if (path.startsWith("/jingxuan") || path === "/") {
-      const subpath = path.replace(/^\/jingxuan\/?/, "").replace(/\/$/, "");
-      const mapped = [...channelsById.values()].find((channel) => channel.href === path);
-      return { kind: "curated", channel: mapped?.id || (subpath && subpath !== "/" ? "curated:" + subpath : "curated"), query: "", detailId };
-    }
-    if (detailId) return { kind: "detail", channel: "curated", query: "", detailId };
-    return { kind: "other", channel: "", query: "", detailId: "" };
+    return route;
   }
 
   function safeClick(node) {
@@ -841,7 +853,7 @@ function createDouyinAdapter(onChange, page = window) {
       (route.kind === "other" || Date.now() - feedEnteredAt > 6500));
     return {
       route, channels, items, active, comments, nativePageReady, accountAvatar: accountAvatar(),
-      compatible: route.kind !== "other" && (!nativePageReady || rendered || (USE_PRISTINE_VIEWS && Boolean(route.detailId))),
+      compatible: route.kind !== "other" && (USE_PRISTINE_VIEWS || !nativePageReady || rendered),
       nativeDetail: opening && Boolean(player),
       mediaKind: opening ? active?.kind || (video ? "video" : "image") : "",
       canLoadMore: Boolean(listScroll && (route.kind === "curated" || route.kind === "search") && !ended && !searchLogin),
@@ -1497,6 +1509,908 @@ function workroomURL(value, nativePage = false) {
   } catch {
     return '';
   }
+}
+const WORKSPACE_SITES = [
+  {
+    id: 'douyin', label: '抖音', hosts: ['www.douyin.com'],
+    home: 'https://www.douyin.com/jingxuan', groups: { curated: '精选群', recommend: '推荐群' },
+  },
+  {
+    id: 'bilibili', label: 'B 站', hosts: ['www.bilibili.com', 'search.bilibili.com'],
+    home: 'https://www.bilibili.com/', groups: { curated: 'B 站推荐群', popular: 'B 站热门群' },
+    channels: [
+      { id: 'curated', kind: 'curated', label: 'B 站推荐', href: 'https://www.bilibili.com/' },
+      { id: 'popular', kind: 'curated', label: 'B 站热门', href: 'https://www.bilibili.com/v/popular/all' },
+    ],
+    search: (query) => `https://search.bilibili.com/all?keyword=${encodeURIComponent(query)}`,
+  },
+  {
+    id: 'zhihu', label: '知乎', hosts: ['www.zhihu.com', 'zhuanlan.zhihu.com'],
+    home: 'https://www.zhihu.com/', groups: { curated: '知乎推荐群', popular: '知乎热榜群' },
+    channels: [
+      { id: 'curated', kind: 'curated', label: '知乎推荐', href: 'https://www.zhihu.com/' },
+      { id: 'popular', kind: 'curated', label: '知乎热榜', href: 'https://www.zhihu.com/hot' },
+    ],
+    search: (query) => `https://www.zhihu.com/search?type=content&q=${encodeURIComponent(query)}`,
+  },
+];
+
+function workspaceSite(url = location) {
+  return WORKSPACE_SITES.find((site) => site.hosts.includes(url.hostname));
+}
+
+function workspaceSiteURL(value, base = location.href) {
+  if (!value) return null;
+  try {
+    const url = new URL(value, base);
+    return url.protocol === 'https:' && !url.username && !url.password ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+function workspaceContent(value, base = location.href) {
+  const url = workspaceSiteURL(value, base);
+  const site = url && workspaceSite(url);
+  if (!site) return null;
+  const path = url.pathname.replace(/\/$/, '');
+  if (site.id === 'douyin') {
+    const match = path.match(/^\/video\/(\d+)$/);
+    return match && { id: match[1], kind: 'video', url: url.href };
+  }
+  if (site.id === 'bilibili' && url.hostname === 'www.bilibili.com') {
+    const match = path.match(/^\/video\/(BV[\da-zA-Z]{10}|av\d+)$/);
+    if (!match) return null;
+    const part = url.searchParams.get('p');
+    const href = `https://www.bilibili.com/video/${match[1]}/${/^\d+$/.test(part) ? `?p=${part}` : ''}`;
+    return { id: match[1], kind: 'video', url: href };
+  }
+  if (site.id !== 'zhihu') return null;
+  const article = url.hostname === 'zhuanlan.zhihu.com' && path.match(/^\/p\/(\d+)$/);
+  if (article) return { id: `article:${article[1]}`, kind: 'article', url: url.origin + path };
+  if (url.hostname !== 'www.zhihu.com') return null;
+  const question = path.match(/^\/question\/(\d+)(?:\/answer\/(\d+))?$/);
+  if (!question) return null;
+  return {
+    id: question[2] ? `answer:${question[2]}` : `question:${question[1]}`,
+    questionId: question[1], kind: question[2] ? 'answer' : 'question', url: url.origin + path,
+  };
+}
+
+function createWorkspaceAdapter(site, onChange, page = window) {
+  if (site.id === 'douyin') return createDouyinAdapter(onChange, page);
+  const native = site.id === 'bilibili' ? createBilibiliPage(page) : createZhihuPage(page);
+  return createNativeSiteAdapter(site, native, onChange, page);
+}
+function siteText(node) {
+  return (typeof node === 'string' ? node : node?.textContent || '').replace(/[\u200b\ufeff]/g, '').replace(/\s+/g, ' ').trim();
+}
+
+function siteButton(root, label, selector = 'button,[role="button"],a') {
+  if (!root) return null;
+  return [...root.querySelectorAll(selector)].find((node) =>
+    !node.disabled && node.getAttribute('aria-disabled') !== 'true' &&
+    label.test(node.getAttribute('aria-label') || node.getAttribute('title') || siteText(node)),
+  ) || null;
+}
+
+function siteClick(control) {
+  if (!control?.isConnected || control.disabled || control.getAttribute('aria-disabled') === 'true') return false;
+  control.click();
+  return true;
+}
+
+function siteImage(node, base) {
+  const image = node?.matches?.('img') ? node : node?.querySelector('img');
+  return workspaceSiteURL(image?.getAttribute('data-actualsrc') || image?.currentSrc ||
+    image?.getAttribute('src') || image?.getAttribute('data-src'), base)?.href || '';
+}
+
+function siteEditorValue(editor) {
+  return typeof editor?.value === 'string' ? editor.value : editor?.textContent || '';
+}
+
+function siteReplyHint(hint, author) {
+  if (!author) return false;
+  const match = siteText(hint).match(/^回复\s*(?:给\s*)?[@＠]?\s*(.+?)\s*[:：]?$/);
+  return match?.[1] === author;
+}
+
+function setSiteEditor(page, editor, text) {
+  if (siteText(siteEditorValue(editor)) === siteText(text)) return true;
+  if (editor.matches('textarea,input')) {
+    const prototype = editor.matches('textarea') ? page.HTMLTextAreaElement.prototype : page.HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(prototype, 'value').set.call(editor, text);
+    editor.dispatchEvent(new page.InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText', data: text }));
+    return siteText(siteEditorValue(editor)) === siteText(text);
+  }
+  if (!editor.isContentEditable) return false;
+  const transfer = new page.DataTransfer();
+  transfer.setData('text/plain', text);
+  if (!siteText(siteEditorValue(editor)) && !editor.dispatchEvent(new page.ClipboardEvent('paste', {
+    clipboardData: transfer, bubbles: true, composed: true, cancelable: true,
+  }))) return true;
+  editor.focus({ preventScroll: true });
+  const selection = editor.getRootNode().getSelection?.() || page.getSelection();
+  const range = page.document.createRange();
+  range.selectNodeContents(editor);
+  selection?.removeAllRanges();
+  selection?.addRange(range);
+  page.document.execCommand('insertText', false, text);
+  return siteText(siteEditorValue(editor)) === siteText(text);
+}
+
+function scrollSiteEnd(page, element) {
+  let scroll = element;
+  while (scroll && scroll !== page.document.body) {
+    if (/auto|scroll|overlay/.test(page.getComputedStyle(scroll).overflowY) &&
+        scroll.scrollHeight > scroll.clientHeight + 2) break;
+    scroll = scroll.parentElement;
+  }
+  if (!scroll || scroll === page.document.body) scroll = page.document.scrollingElement;
+  if (!scroll) return false;
+  const bottom = scroll.scrollHeight - scroll.clientHeight;
+  scroll.scrollTop = bottom;
+  scroll.dispatchEvent(new page.Event('scroll', { bubbles: true }));
+  return bottom > 0;
+}
+
+function createNativeSiteAdapter(site, native, onChange, page) {
+  const { document, location } = page;
+  const isTop = page.top === page.self;
+  const cacheKey = `douyin-content-workspace:feed:${site.id}`;
+  const feeds = new Map();
+  const pending = new Map();
+  const receipts = new Map();
+  let state;
+  let current = {};
+  let comments = new Map();
+  let observer;
+  let running = false;
+  let timer;
+  let watchdog;
+  let signature = '';
+  let lastFeed;
+  let savedFingerprint = '';
+  let lastAction = 0;
+  let refreshRequest;
+  let refreshFailed = false;
+  let sending = false;
+  let previousAddress = '';
+  let routeSince = 0;
+  let observedRoots = new WeakSet();
+
+  function saveFeed(items, route) {
+    if (!isTop || !items.length) return;
+    lastFeed = { items: items.slice(0, 80), channel: route.channel, href: location.href };
+    const value = JSON.stringify(lastFeed);
+    if (value === savedFingerprint) return;
+    savedFingerprint = value;
+    try { page.sessionStorage.setItem(cacheKey, value); } catch { /* memory cache remains available */ }
+  }
+
+  function savedFeed() {
+    if (!isTop) return null;
+    if (lastFeed !== undefined) return lastFeed;
+    try {
+      const saved = JSON.parse(page.sessionStorage.getItem(cacheKey) || 'null');
+      lastFeed = saved && Array.isArray(saved.items) ? saved : null;
+    } catch { lastFeed = null; }
+    return lastFeed;
+  }
+
+  function read() {
+    const route = native.route();
+    if (previousAddress !== location.href) {
+      previousAddress = location.href;
+      routeSince = Date.now();
+      lastAction = 0;
+      refreshRequest = undefined;
+      refreshFailed = false;
+    }
+    let items = [];
+    let active = null;
+    let discussion = {};
+    let feed = {};
+    let detail = {};
+    if (route.kind === 'detail') {
+      const saved = savedFeed();
+      if (saved?.channel) route.channel = saved.channel;
+      detail = native.detail(route);
+      active = detail.item || null;
+      if (active) discussion = native.comments(detail) || {};
+      const list = new Map((saved?.items || detail.items || []).map((item) => [item.id, item]));
+      if (active && !list.has(active.id)) list.set(active.id, active);
+      items = [...list.values()];
+    } else if (route.kind === 'curated' || route.kind === 'search') {
+      feed = native.feed(route);
+      const key = `${route.channel}:${route.query || ''}`;
+      // Keep the existing batch visible until the native control returns new cards.
+      const refreshed = refreshRequest && feed.items?.some((item) => !refreshRequest.before.has(item.id));
+      const list = (refreshed ? undefined : feeds.get(key)) || new Map();
+      if (refreshed || (refreshRequest && Date.now() >= refreshRequest.deadline)) {
+        refreshFailed = !refreshed;
+        refreshRequest = undefined;
+      }
+      for (const item of feed.items || []) list.set(item.id, item);
+      if (list.size > 300) list.delete(list.keys().next().value);
+      feeds.set(key, list);
+      if (feeds.size > 8) feeds.delete(feeds.keys().next().value);
+      items = [...list.values()];
+      saveFeed(items, route);
+    }
+
+    comments = new Map();
+    function projectRow({ node, replies = [], ...row }) {
+      comments.set(row.id, { node, row });
+      return { ...row, replies: replies.map(projectRow) };
+    }
+    const rows = (discussion.rows || []).map(projectRow);
+    if (observer) {
+      for (const root of discussion.roots || []) {
+        if (!root || observedRoots.has(root)) continue;
+        observer.observe(root, { childList: true, subtree: true, characterData: true, attributes: true,
+          attributeFilter: ['disabled', 'aria-disabled', 'contenteditable', 'hidden'] });
+        observedRoots.add(root);
+      }
+    }
+    for (const [key, submission] of pending) {
+      if (submission.videoId !== active?.id) continue;
+      if (submission.editor.isConnected && submission.editor.getAttribute('contenteditable') === 'false' &&
+          siteText(siteEditorValue(submission.editor)) === submission.message) continue;
+      const posted = [...comments.values()].find(({ row }) =>
+        !submission.before.has(row.id) && siteText(row.text) === submission.message &&
+        (submission.threadId ? row.parentId === submission.threadId : !row.parentId));
+      if (posted) {
+        receipts.set(key, { key, videoId: active.id, commentId: posted.row.id, threadId: submission.threadId });
+        if (receipts.size > 24) receipts.delete(receipts.keys().next().value);
+        pending.delete(key);
+      }
+    }
+
+    if (detail.player !== current.player) current.player?.removeAttribute('data-dw-native-player');
+    if (running && !detail.player?.hasAttribute('data-dw-native-player')) detail.player?.setAttribute('data-dw-native-player', '');
+    if (discussion.panel !== current.discussion?.panel) current.discussion?.panel?.removeAttribute('data-dw-native-comments');
+    if (running && !discussion.panel?.hasAttribute('data-dw-native-comments')) discussion.panel?.setAttribute('data-dw-native-comments', '');
+    current = { ...detail, feed, discussion };
+    const loading = route.kind !== 'other' && !active && !items.length && !feed.ended;
+    return {
+      route, items, active, channels: site.channels, compatible: route.kind !== 'other',
+      accountAvatar: native.accountAvatar?.(),
+      loading, mediaKind: active?.kind, nativeDetail: Boolean(detail.player),
+      nativePageReady: !loading, feedState: feed.ended ? 'ended' : feed.loading ? 'loading' : 'ready',
+      canLoadMore: Boolean(items.length && !feed.ended && feed.container),
+      canRefreshFeed: Boolean(feed.refresh),
+      feedRefreshState: refreshRequest ? 'loading' : refreshFailed ? 'retry' : 'ready',
+      nativeLogin: Boolean(detail.login), comments: rows,
+      commentsOpen: Boolean(discussion.panel && (rows.length || discussion.open)),
+      commentsState: rows.length ? 'ready' : discussion.login ? 'login' :
+        discussion.ended ? 'empty' : discussion.panel ? 'loading' : 'closed',
+      canOpenComments: Boolean(discussion.panel || detail.commentsButton),
+      canLoadMoreComments: Boolean(discussion.more || discussion.next),
+      canCompose: Boolean((rows.some((row) => row.canReply || row.replies.some((reply) => reply.canReply)) ||
+        native.editor(discussion.panel)) && !detail.login && !discussion.login),
+      confirmedReplies: [...receipts.values()].filter((receipt) => receipt.videoId === active?.id),
+    };
+  }
+
+  function update() {
+    timer = undefined;
+    if (!running) return;
+    state = read();
+    const next = JSON.stringify(state);
+    if (next === signature) return;
+    signature = next;
+    onChange();
+  }
+
+  function schedule() {
+    if (running && !timer) timer = page.setTimeout(update, 90);
+  }
+
+  function start() {
+    if (running) return state;
+    running = true;
+    signature = '';
+    observedRoots = new WeakSet();
+    observer = new page.MutationObserver(schedule);
+    observer.observe(document.body || document.documentElement, {
+      subtree: true, childList: true, characterData: true, attributes: true,
+      attributeFilter: ['href', 'src', 'hidden', 'aria-busy', 'contenteditable'],
+    });
+    page.addEventListener('popstate', schedule);
+    page.addEventListener('loadedmetadata', schedule, true);
+    // Feed routes can change through history.replaceState and an open shadow root can hydrate silently.
+    watchdog = page.setInterval(() => {
+      if (location.href !== previousAddress || pending.size || refreshRequest || (!state?.nativePageReady && Date.now() - routeSince < 18000) ||
+          (state?.route.kind === 'detail' && !state.commentsOpen)) schedule();
+    }, 550);
+    update();
+    return state;
+  }
+
+  function stop() {
+    if (!running) return;
+    running = false;
+    observer.disconnect();
+    observer = undefined;
+    page.removeEventListener('popstate', schedule);
+    page.removeEventListener('loadedmetadata', schedule, true);
+    page.clearInterval(watchdog);
+    page.clearTimeout(timer);
+    timer = undefined;
+    refreshRequest = undefined;
+    refreshFailed = false;
+    current.player?.removeAttribute('data-dw-native-player');
+    current.discussion?.panel?.removeAttribute('data-dw-native-comments');
+  }
+
+  function destroy() {
+    stop();
+    pending.clear();
+    receipts.clear();
+    comments.clear();
+  }
+
+  function go(value) {
+    const url = workspaceSiteURL(value, location.href);
+    if (!url || !site.hosts.includes(url.hostname)) return false;
+    if (url.href !== location.href) location.assign(url.href);
+    return true;
+  }
+
+  function open(item, inPlace) {
+    if (!workspaceContent(item?.url, location.href)) return false;
+    return inPlace || go(item.url);
+  }
+
+  function close() {
+    pause();
+    if (native.route().kind === 'detail') return go(savedFeed()?.href || site.home);
+    return true;
+  }
+
+  function pause() {
+    current.player?.querySelector('video')?.pause();
+  }
+
+  function more() {
+    if (!state?.canLoadMore || current.feed.loading || refreshRequest || Date.now() - lastAction < 550) return false;
+    lastAction = Date.now();
+    const loaded = siteClick(current.feed.more) || scrollSiteEnd(page, current.feed.container);
+    schedule();
+    return loaded;
+  }
+
+  function refreshFeed() {
+    if (!current.feed.refresh || refreshRequest || Date.now() - lastAction < 550) return false;
+    const before = new Set(current.feed.items.map(({ id }) => id));
+    if (!siteClick(current.feed.refresh)) return false;
+    lastAction = Date.now();
+    refreshRequest = { before, deadline: lastAction + 10000 };
+    refreshFailed = false;
+    schedule();
+    return true;
+  }
+
+  function openComments() {
+    if (current.discussion.panel) {
+      current.discussion.panel.scrollIntoView({ block: 'start' });
+      schedule();
+      return true;
+    }
+    if (!siteClick(current.commentsButton)) return false;
+    schedule();
+    return true;
+  }
+
+  function expandComment(id) {
+    const target = comments.get(id);
+    const opened = Boolean(target && siteClick(native.expandReply(target.node)));
+    if (opened) schedule();
+    return opened;
+  }
+
+  function moreComments() {
+    const { next, panel, sentinel } = current.discussion;
+    const loaded = siteClick(next);
+    if (!loaded && sentinel) sentinel.scrollIntoView({ block: 'nearest' });
+    schedule();
+    return loaded || Boolean(sentinel) || (panel && scrollSiteEnd(page, panel));
+  }
+
+  function waitFor(check, timeout) {
+    const end = Date.now() + timeout;
+    return new Promise((resolve) => {
+      function poll() {
+        const result = check();
+        if (result || Date.now() >= end || !running) resolve(result);
+        else page.setTimeout(poll, 80);
+      }
+      poll();
+    });
+  }
+
+  async function reply(text, commentId) {
+    const message = siteText(text);
+    const active = state?.active;
+    if (!message || !active || sending) return { ok: false, reason: '评论输入框尚未就绪，草稿已保留。' };
+    const key = JSON.stringify([active.id, commentId || '', text.trim()]);
+    if (pending.has(key)) return { ok: false, pending: true, reason: '原站还在确认这条回复。' };
+    const selected = commentId ? comments.get(commentId) : null;
+    if (commentId && !selected) return { ok: false, reason: '原评论已变化，请重新选择回复对象。' };
+    const address = location.href;
+    const stillCurrent = () => running && location.href === address && state?.active?.id === active.id;
+    const before = new Set(comments.keys());
+    const threadId = selected?.row.parentId || selected?.row.id;
+    sending = true;
+    try {
+      const prior = native.editor(current.discussion.panel);
+      if (selected && !siteClick(native.replyButton(selected.node))) {
+        return { ok: false, reason: '原站未开放此评论的回复入口，草稿已保留。' };
+      }
+      let bound;
+      const verifiedEditor = () => native.editor(current.discussion.panel, selected, prior, bound);
+      const editor = await waitFor(() => stillCurrent() && verifiedEditor(), 1600);
+      bound = editor;
+      if (!editor || !setSiteEditor(page, editor, text.trim())) {
+        return { ok: false, reason: '原站回复框尚未就绪，草稿已保留。' };
+      }
+      const control = await waitFor(() => stillCurrent() && siteText(siteEditorValue(editor)) === message &&
+        verifiedEditor() === editor && native.sendButton(editor), 1400);
+      if (!control || !stillCurrent() || verifiedEditor() !== editor ||
+          siteText(siteEditorValue(editor)) !== message || !siteClick(control)) {
+        return { ok: false, reason: '原站回复对象或发送状态已变化，草稿已保留。' };
+      }
+      pending.set(key, { videoId: active.id, before, threadId, message, editor });
+      if (pending.size > 80) pending.delete(pending.keys().next().value);
+      receipts.delete(key);
+      schedule();
+      const posted = await waitFor(() => receipts.get(key), 12000);
+      return posted ? { ok: true, posted } :
+        { ok: false, pending: true, reason: '原站还在确认回复，确认后会显示在这里。' };
+    } finally {
+      sending = false;
+    }
+  }
+
+  return {
+    start, stop, destroy, read, getSnapshot: () => state || read(), open, close, pause, more, refreshFeed,
+    navigate: (channel) => go(channel?.href),
+    search: (query) => go(site.search(query)),
+    openComments, revealComments: openComments, expandComment, moreComments,
+    expandContent: () => siteClick(current.expandButton),
+    commentPage: () => state?.active?.url,
+    login: () => native.login(),
+    hasPendingReply: (id) => [...pending.values()].some((submission) => submission.videoId === id),
+    reply,
+  };
+}
+function biliFind(root, selector) {
+  if (!root) return null;
+  const direct = root.querySelector(selector);
+  if (direct) return direct;
+  for (const child of root.querySelectorAll('*')) {
+    const match = child.shadowRoot && biliFind(child.shadowRoot, selector);
+    if (match) return match;
+  }
+  return null;
+}
+
+function biliOwner(element, tag) {
+  for (let node = element; node; node = node.parentElement || node.getRootNode().host) {
+    if (node.localName === tag) return node;
+  }
+  return null;
+}
+
+function bilibiliRoute(location) {
+  const path = location.pathname;
+  const item = workspaceContent(location.href);
+  if (item) return { kind: 'detail', channel: 'curated', detailId: item.id, item };
+  if (location.hostname === 'search.bilibili.com') {
+    return { kind: 'search', channel: 'search', query: new URLSearchParams(location.search).get('keyword') || '' };
+  }
+  if (/^\/v\/popular(?:\/|$)/.test(path)) return { kind: 'curated', channel: 'popular' };
+  return path === '/' ? { kind: 'curated', channel: 'curated' } : { kind: 'other', channel: '' };
+}
+
+function createBilibiliPage(page) {
+  const { document, location } = page;
+  const playerSelector = '#bilibili-player,.bpx-player-container,#bofqi';
+  const cardsSelector = '.bili-video-card,.video-card,.video-page-card-small,.rank-item';
+  const replySelector = 'bili-comment-reply-renderer';
+  const editorSelector = 'textarea,[contenteditable="true"]';
+
+  function card(node) {
+    const title = node.querySelector('.bili-video-card__info--tit,.video-name,.title,.info .title,h3');
+    const links = [...node.querySelectorAll('a[href*="/video/"]')];
+    const link = (title?.matches('a') ? title : title?.querySelector('a[href]')) || links.at(-1);
+    const item = workspaceContent(link?.getAttribute('href'), location.href);
+    const name = siteText(title) || siteText(link?.getAttribute('title')) || siteText(link);
+    if (!item || !name) return null;
+    const author = node.querySelector('.bili-video-card__info--author,.up-name,.name');
+    return {
+      ...item, title: name,
+      author: siteText(author) || siteText(node.querySelector('a[href*="space.bilibili.com"]')),
+      time: siteText(node.querySelector('.bili-video-card__info--date,.pubdate')).replace(/^·\s*/, ''),
+      cover: siteImage(node.querySelector('picture,.bili-video-card__cover,.cover') || node, location.href),
+      duration: siteText(node.querySelector('.bili-video-card__stats__duration,.duration')),
+    };
+  }
+
+  function cards(root) {
+    return [...root.querySelectorAll(cardsSelector)].map(card).filter(Boolean);
+  }
+
+  function feed(current) {
+    const root = document.querySelector(current.kind === 'search' ? '.search-page,.search-content,main' :
+      current.channel === 'popular' ? '.popular-list,.popular-container,main' : '.feed2,.bili-feed4,.bili-feed,.recommended-container,main') || document.body;
+    const refresh = current.channel === 'curated'
+      ? document.querySelector('button.roll-btn') || siteButton(document, /^换\s*一\s*换$/)
+      : null;
+    const more = refresh || siteButton(root, /^(?:加载更多|下一页|查看更多)$/);
+    return { items: root ? cards(root) : [], container: root, more, refresh, ended: Boolean(root?.querySelector('.no-more,.search-empty')) };
+  }
+
+  function detail(current) {
+    const player = document.querySelector(playerSelector);
+    const title = document.querySelector('h1.video-title,h1');
+    const owner = document.querySelector('.up-info-container,.up-info--right,.up-info');
+    const author = owner?.querySelector('.up-name,.up-info--name') || document.querySelector('.up-name');
+    const related = document.querySelector('#reco_list,.recommend-list-v1,.recommend-list');
+    return {
+      player, item: title && {
+        ...current.item, title: siteText(title),
+        author: siteText(author), avatar: siteImage(owner, location.href),
+        time: siteText(document.querySelector('.pubdate-text,.video-info-detail .pubdate')),
+        cover: workspaceSiteURL(document.querySelector('meta[property="og:image"]')?.content, location.href)?.href || '',
+      },
+      items: related ? cards(related) : [],
+      login: [...document.querySelectorAll('.bili-mini-login')].some((node) => node.getClientRects().length),
+    };
+  }
+
+  function replyButton(node) {
+    const root = node?.shadowRoot;
+    const actions = root?.querySelector('bili-comment-action-buttons-renderer')?.shadowRoot || root;
+    return actions?.querySelector('#reply button,button#reply') || siteButton(actions, /^回复$/);
+  }
+
+  function commentRecord(node, parentId = '') {
+    const root = node?.shadowRoot;
+    if (!root) return null;
+    const data = node.data;
+    const header = root.querySelector('#header');
+    const authorLink = biliFind(header || root, 'a[href*="space.bilibili.com"], .user-name, #user-name');
+    const author = siteText(data?.member?.uname || authorLink);
+    const content = root.querySelector('#content');
+    const rich = content?.querySelector('bili-rich-text,bili-comment-rich-text')?.shadowRoot;
+    const text = siteText(data?.content?.message || rich?.querySelector('#contents,#text') || content);
+    if (!text && !author) return null;
+    const time = siteText(biliFind(root, '#pubdate,.reply-time,.pubdate')) ||
+      (data?.ctime ? new Date(data.ctime * 1000).toLocaleDateString('zh-CN') : '');
+    const id = String(data?.rpid_str || node.getAttribute('data-reply-id') || [parentId, author, time, text].join('|'));
+    return {
+      id, author, text, time, parentId, node,
+      avatar: workspaceSiteURL(data?.member?.avatar, location.href)?.href || siteImage(root.querySelector('#user-avatar'), location.href),
+      likes: data?.like ? String(data.like) : '', canReply: Boolean(replyButton(node)),
+    };
+  }
+
+  function threadFor(node) {
+    return biliOwner(node, 'bili-comment-thread-renderer');
+  }
+
+  function expandReply(node) {
+    const root = threadFor(node)?.shadowRoot;
+    const replies = root?.querySelector('bili-comment-replies-renderer')?.shadowRoot || root;
+    const trigger = replies?.querySelector('#view-more bili-text-button,#more bili-text-button');
+    return trigger?.shadowRoot?.querySelector('button') || trigger || replies?.querySelector('#view-more,#more') ||
+      siteButton(replies, /^(?:展开|查看|共|更多).*(?:条|回复)|^展开回复$/, 'button,a,[role="button"],.view-more,#view-more');
+  }
+
+  function comments() {
+    const panel = document.querySelector('bili-comments,#commentapp');
+    const host = panel?.matches('bili-comments') ? panel : panel?.querySelector('bili-comments');
+    const root = host?.shadowRoot;
+    if (!root) return { panel };
+    const roots = [root];
+    const rows = [];
+    for (const thread of root.querySelectorAll('bili-comment-thread-renderer')) {
+      const shadow = thread.shadowRoot;
+      const node = shadow?.querySelector('bili-comment-renderer');
+      const item = commentRecord(node);
+      if (!item) continue;
+      if (thread.data?.rpid_str) item.id = String(thread.data.rpid_str);
+      roots.push(shadow, node.shadowRoot);
+      const repliesRoot = shadow.querySelector('bili-comment-replies-renderer')?.shadowRoot || shadow;
+      const replies = [...repliesRoot.querySelectorAll(replySelector)].map((child) =>
+        commentRecord(child, item.id)).filter(Boolean);
+      for (const child of replies) roots.push(child.node.shadowRoot);
+      const expand = expandReply(node);
+      const count = Number(siteText(repliesRoot.querySelector('#view-more,#more') || expand).match(/\d+/)?.[0]) ||
+        Number(node.data?.rcount) || replies.length;
+      rows.push({ ...item, replies, replyCount: count || Number(Boolean(expand)), canExpand: Boolean(expand) });
+      roots.push(repliesRoot);
+    }
+    const ended = /没有更多|全部加载|暂无评论|还没有评论/.test(siteText(root.querySelector('#end'))) ||
+      /^(?:暂无评论|还没有评论)$/.test(siteText(root.querySelector('#contents')));
+    return {
+      panel: host, rows, roots, open: rows.length > 0 || ended, ended,
+      more: !ended, next: siteButton(root, /^(?:加载更多|查看更多评论|下一页)$/),
+      sentinel: root.querySelector('#end'),
+      login: [...document.querySelectorAll('.bili-mini-login')].some((node) => node.getClientRects().length),
+    };
+  }
+
+  function editor(panel, selected, prior, bound) {
+    const root = panel?.shadowRoot;
+    if (!root) return null;
+    if (!selected) return biliFind(root.querySelector('#header') || root, editorSelector);
+    const thread = threadFor(selected.node);
+    const host = thread?.shadowRoot;
+    const box = biliFind(host, 'bili-comment-box');
+    const edit = biliFind(box?.shadowRoot || host, editorSelector);
+    if (!edit || !selected.node.isConnected) return null;
+    const hint = siteText(edit.getAttribute('placeholder') || edit.getAttribute('data-placeholder') ||
+      biliFind(box?.shadowRoot, '#placeholder')?.textContent);
+    if (/回复/.test(hint)) {
+      // Some builds remove the hint after typing. Keep the same verified DOM editor in that case.
+      return siteReplyHint(hint, selected.row.author) ? edit : null;
+    }
+    return edit === bound || (edit !== prior && !selected.row.parentId) ? edit : null;
+  }
+
+  function sendButton(edit) {
+    const box = biliOwner(edit, 'bili-comment-box');
+    const root = box?.shadowRoot || edit.getRootNode();
+    const control = biliFind(root, '#pub button,#publish button,#send button,button#send,button#publish,[data-e2e="comment-send"]') ||
+      siteButton(root, /^(?:发布|发送)$/);
+    return control && !control.disabled && control.getAttribute('aria-disabled') !== 'true' ? control : null;
+  }
+
+  function login() {
+    return siteClick(document.querySelector('.header-login-entry,.right-entry__outside.go-login-btn') ||
+      siteButton(document, /^登录$/));
+  }
+
+  const accountAvatar = () => siteImage(document.querySelector('.header-avatar-wrap,.bili-header__avatar'), location.href);
+  return { route: () => bilibiliRoute(location), feed, detail, comments, expandReply, replyButton, editor, sendButton, login, accountAvatar };
+}
+function zhihuReadingHtml(content, base) {
+  if (!content) return '';
+  const doc = content.ownerDocument;
+  const result = doc.createElement('div');
+  const allowed = new Set(['P','H1','H2','H3','H4','H5','BR','HR','B','STRONG','I','EM','S','DEL','U','SUP','SUB',
+    'OL','UL','LI','BLOCKQUOTE','PRE','CODE','A','IMG','FIGURE','FIGCAPTION','TABLE','THEAD','TBODY','TR','TH','TD']);
+  const discard = new Set(['SCRIPT','STYLE','NOSCRIPT','IFRAME','OBJECT','EMBED','FORM','INPUT','BUTTON','SVG','TEMPLATE']);
+  function copy(node, parent) {
+    if (node.nodeType === 3) {
+      parent.append(doc.createTextNode(node.textContent));
+      return;
+    }
+    if (node.nodeType !== 1 || node.namespaceURI !== 'http://www.w3.org/1999/xhtml' ||
+        discard.has(node.tagName) || node.hidden || node.getAttribute('aria-hidden') === 'true') return;
+    let destination = parent;
+    if (allowed.has(node.tagName)) {
+      const clean = doc.createElement(node.tagName.toLowerCase());
+      if (node.tagName === 'IMG') {
+        const url = workspaceSiteURL(node.getAttribute('data-actualsrc') || node.getAttribute('src') ||
+          node.getAttribute('data-src'), base);
+        if (!url) return;
+        clean.src = url.href;
+        clean.alt = node.getAttribute('alt') || '';
+        clean.loading = 'lazy';
+        clean.referrerPolicy = 'no-referrer';
+      } else if (node.tagName === 'A') {
+        const url = workspaceSiteURL(node.getAttribute('href'), base);
+        if (url) {
+          clean.href = url.href;
+          clean.target = '_blank';
+          clean.rel = 'noopener noreferrer';
+        }
+      }
+      parent.append(clean);
+      destination = clean;
+    }
+    for (const child of node.childNodes) copy(child, destination);
+  }
+  for (const child of content.childNodes) copy(child, result);
+  return result.innerHTML;
+}
+
+function createZhihuPage(page) {
+  const { document, location } = page;
+  const articleSelector = '.Post-Main,.Post-Content,.ArticleItem,main,article';
+  const answerSelector = '.AnswerItem,[data-za-detail-view-element_name="AnswerItem"]';
+  const editorSelector = 'textarea,[contenteditable="true"]';
+  const rowSelector = '.CommentItemV2,.CommentItem,[data-comment-id],[id^="comment-"]';
+
+  function route() {
+    const path = location.pathname.replace(/\/$/, '') || '/';
+    const item = workspaceContent(location.href);
+    if (item) return { kind: 'detail', channel: 'curated', detailId: item.id, item };
+    if (location.hostname !== 'www.zhihu.com') return { kind: 'other', channel: '' };
+    if (path === '/search') {
+      return { kind: 'search', channel: 'search', query: new URLSearchParams(location.search).get('q') || '' };
+    }
+    if (path === '/hot' || path === '/') return { kind: 'curated', channel: path === '/hot' ? 'popular' : 'curated' };
+    return { kind: 'other', channel: '' };
+  }
+
+  function cardMetadata(node) {
+    const raw = node.getAttribute('data-zop') || node.querySelector('.ContentItem[data-zop]')?.getAttribute('data-zop');
+    try { return JSON.parse(raw || '{}') || {}; } catch { return {}; }
+  }
+
+  function authorInfo(node, metadata) {
+    const profile = node.querySelector('.AuthorInfo,.AuthorInfo-head');
+    const names = profile?.querySelectorAll('[itemprop="name"],.AuthorInfo-name,.UserLink-link,a[href*="/people/"]') || [];
+    return {
+      author: [...names].map((name) => siteText(name.getAttribute('content') || name)).find(Boolean) ||
+        siteText(node.querySelector('.AuthorInfo-name')) || siteText(metadata.authorName),
+      avatar: siteImage((profile || node).querySelector('.AuthorInfo-avatarWrapper,.Avatar'), location.href),
+    };
+  }
+
+  function contentLink(node, questionId, metadata = cardMetadata(node)) {
+    const links = [
+      ...node.querySelectorAll('a[href*="/question/"],a[href*="zhuanlan.zhihu.com/p/"],a[href^="/p/"]'),
+      ...node.querySelectorAll('meta[itemprop="url"],link[itemprop="url"]'),
+    ];
+    const targets = links.map((link) => workspaceContent(link.getAttribute('href') || link.getAttribute('content'), location.href))
+      .filter(Boolean);
+    const full = targets.find(({ kind }) => kind !== 'question');
+    if (full) return full;
+    const question = questionId || targets[0]?.questionId;
+    if (question && /^\d+$/.test(metadata.itemId) && (metadata.type === 'answer' || node.matches(answerSelector))) {
+      return workspaceContent(`/question/${question}/answer/${metadata.itemId}`, 'https://www.zhihu.com/');
+    }
+    return targets[0] || null;
+  }
+
+  function card(node, questionId) {
+    const metadata = cardMetadata(node);
+    const identity = contentLink(node, questionId, metadata);
+    if (!identity) return null;
+    const title = siteText(node.querySelector('.ContentItem-title,.HotItem-title,h2,h3'));
+    if (!title && !questionId) return null;
+    return {
+      ...identity, title, ...authorInfo(node, metadata),
+      summary: siteText(node.querySelector('.RichContent-inner,.HotItem-excerpt,.RichContent')).slice(0, 250),
+      time: siteText(node.querySelector('.ContentItem-time,time')),
+      cover: siteImage(node.querySelector('.RichContent-cover,.HotItem-img'), location.href),
+    };
+  }
+
+  function feed(current) {
+    const root = document.querySelector(current.kind === 'search' ? '.SearchResult-CardList,.SearchMain,main' :
+      current.channel === 'popular' ? '.HotList-list,.HotList,main' : '.Topstory-recommend,.Topstory-main,main') || document.body;
+    const items = [...(root?.querySelectorAll(current.channel === 'popular' ? '.HotItem' :
+      '.TopstoryItem,.SearchResult-Card,.List-item,.ContentItem') || [])].map((node) => card(node)).filter(Boolean);
+    return {
+      items, container: root,
+      more: siteButton(root, /^(?:加载更多|查看更多|下一页)$/),
+      ended: Boolean(root?.querySelector('.SearchResult-Empty,.List-end')) ||
+        (current.channel === 'popular' && items.length > 0),
+    };
+  }
+
+  function detail(current) {
+    const questionTitle = document.querySelector('.QuestionHeader-title,h1.Post-Title,h1');
+    const answers = [...document.querySelectorAll(answerSelector)];
+    const matching = answers.find((item) => contentLink(item, current.item.questionId)?.id === current.detailId);
+    const anchor = current.item.kind === 'article'
+      ? document.querySelector(articleSelector) || document.querySelector('main')
+      : matching || (current.item.kind === 'question' || answers.length === 1 ? answers[0] : null);
+    if (!questionTitle || !anchor) return {};
+    const body = anchor.querySelector('.RichContent-inner .RichText,.Post-RichText,.RichContent-inner,.RichText.ztext');
+    const expandButton = anchor.querySelector('.ContentItem-expandButton') ||
+      siteButton(anchor, /^(?:展开阅读全文|阅读全文|展开阅读)$/);
+    const commentButton = anchor.querySelector('.BottomActions-CommentBtn') ||
+      siteButton(anchor, /^(?:\d[\d,.万 ]*\s*条?\s*评论|添加评论|评论|查看(?:全部)?评论)$/);
+    const item = {
+      ...current.item, title: siteText(questionTitle), ...authorInfo(anchor, cardMetadata(anchor)),
+      time: siteText(anchor.querySelector('.ContentItem-time,.Post-Time,time')),
+      bodyHtml: zhihuReadingHtml(body, location.href), canExpandContent: Boolean(expandButton),
+      otherAnswers: answers.filter((answer) => answer !== anchor)
+        .map((answer) => card(answer, current.item.questionId)).filter(Boolean).slice(0, 24),
+    };
+    return { item, anchor, expandButton, commentsButton: commentButton,
+      login: Boolean(document.querySelector('.signFlowModal,.Modal .SignFlow')) };
+  }
+
+  function replyButton(row) {
+    return [...row.querySelectorAll('button,[role="button"]')].find((button) =>
+      (!button.closest(rowSelector) || button.closest(rowSelector) === row) &&
+      /^(?:回复|回复评论)$/.test(siteText(button.getAttribute('aria-label') || button)));
+  }
+
+  function expandReply(node) {
+    return siteButton(node, /^(?:查看|展开|更多|加载).*(?:回复|评论)|^共\s*\d+\s*条回复$/);
+  }
+
+  function comments(detail) {
+    const panel = detail.anchor?.querySelector('.Comments-container,.CommentsV2,[data-comment-list],.css-18ld3w0') ||
+      [...document.querySelectorAll('[role="dialog"],.Modal,.css-16zdamy')].find((candidate) =>
+        !candidate.closest('[hidden],[aria-hidden="true"]') && candidate.querySelector('.CommentContent,.CommentItemV2,[data-comment-id]'));
+    if (!panel) return {};
+    const elements = new Set();
+    for (const body of panel.querySelectorAll('.CommentContent,[data-comment-body]')) {
+      let row = body.closest(rowSelector);
+      if (!row) {
+        // Some article pages render each comment in an anonymous wrapper.
+        for (let candidate = body.parentElement; candidate && candidate !== panel; candidate = candidate.parentElement) {
+          if (candidate.querySelectorAll('.CommentContent').length !== 1) break;
+          if (candidate.querySelector('a[href*="/people/"]')) {
+            row = candidate;
+            break;
+          }
+        }
+      }
+      if (row) elements.add(row);
+    }
+    const byNode = new Map();
+    const rows = [];
+    for (const row of elements) {
+      let ancestor = row.parentElement;
+      while (ancestor && ancestor !== panel && !elements.has(ancestor)) ancestor = ancestor.parentElement;
+      const parent = byNode.get(ancestor);
+      const author = siteText(row.querySelector('.CommentItemV2-meta .UserLink-link,.UserLink-link,a[href*="/people/"]'));
+      const body = siteText(row.querySelector('.CommentContent,[data-comment-body]'));
+      if (!body) continue;
+      const time = siteText(row.querySelector('.CommentItemV2-time,time'));
+      const id = row.getAttribute('data-comment-id') || row.id || [parent?.id, author, time, body].join('|');
+      const expand = expandReply(row);
+      const comment = {
+        id, node: row, author, text: body, time, parentId: parent?.id || '',
+        avatar: siteImage(row.querySelector('.Avatar,.UserLink') || row, location.href),
+        canReply: Boolean(replyButton(row)), canExpand: Boolean(expand),
+        replyCount: Number(siteText(expand).match(/\d+/)?.[0]) || Number(Boolean(expand)), replies: [],
+      };
+      byNode.set(row, comment);
+      if (parent) parent.replies.push(comment);
+      else rows.push(comment);
+    }
+    const next = siteButton(panel, /^(?:下一页|加载更多评论|查看更多评论)$/);
+    return {
+      panel, rows, next, open: true, ended: /暂无评论|还没有评论/.test(siteText(panel)),
+      login: Boolean(panel.querySelector('.SignFlow')),
+    };
+  }
+
+  function editor(panel, selected, prior, bound) {
+    if (!panel) return null;
+    const candidates = [...panel.querySelectorAll(editorSelector)].filter((node) =>
+      !node.closest('[hidden],[aria-hidden="true"]') && !node.disabled && !node.readOnly);
+    if (!selected) return candidates.find((node) => !node.closest(rowSelector) &&
+      !/回复/.test(node.getAttribute('placeholder') || node.getAttribute('data-placeholder') || '')) || null;
+    const author = selected.row.author;
+    for (const node of candidates) {
+      const hint = node.getAttribute('placeholder') || node.getAttribute('data-placeholder') ||
+        node.getAttribute('aria-label') || node.closest('.CommentEditorV2,.CommentEditor')?.querySelector('[data-placeholder]')?.getAttribute('data-placeholder') || '';
+      const owner = node.closest(rowSelector);
+      if (/回复/.test(hint) && !siteReplyHint(hint, author)) continue;
+      if (owner === selected.node || selected.node.contains(node) || (node === bound && selected.node.isConnected) ||
+          (node !== prior && siteReplyHint(hint, author))) return node;
+    }
+    return null;
+  }
+
+  function sendButton(node) {
+    return siteButton(node.closest('.CommentEditorV2,.CommentEditor,form,[data-comment-editor]') ||
+      node.parentElement?.parentElement, /^(?:发布|发送|评论)$/);
+  }
+
+  function login() {
+    const button = siteButton(document, /^(?:登录|去登录|立即登录)$/);
+    if (!siteClick(button)) location.assign('https://www.zhihu.com/signin');
+    return true;
+  }
+
+  const accountAvatar = () => siteImage(document.querySelector('.AppHeader-profileAvatar,.AppHeader-profile'), location.href);
+  return { route, feed, detail, comments, expandReply, replyButton, editor, sendButton, login, accountAvatar };
 }
 function createUpstreamWecomPresentation(document, bridge) {
   const window = document.defaultView;
@@ -5012,8 +5926,13 @@ function createUpstreamWecomPresentation(document, bridge) {
 function renderDouyinMessageCard(item) {
   const id = workroomEscape(item.id);
   const photo = item.kind === 'image';
-  const title = workroomEscape(item.title || (photo ? '抖音图文' : '抖音视频'));
+  const title = workroomEscape(item.title || (photo ? '图文' : '视频'));
   const cover = workroomURL(item.cover ?? item.coverUrl);
+  if (['answer', 'question', 'article'].includes(item.kind)) {
+    const summary = item.summary ? `<span class="wecom-reading-summary">${workroomEscape(item.summary)}</span>` : '';
+    return `<button type="button" data-douyin-action="open-video" data-item-id="${id}" class="wecom-reading-card">
+      <strong>${title}</strong>${summary}</button>`;
+  }
   const label = photo ? '查看图文' : '打开视频及评论';
   const image = cover
     ? `<img src="${workroomEscape(cover)}" alt="" loading="lazy" referrerpolicy="no-referrer" style="display:block;width:100%;height:100%;margin:0;object-fit:cover;cursor:inherit">`
@@ -5028,10 +5947,13 @@ function renderDouyinMessageCard(item) {
   </button>`;
 }
 
-const WE_COM_LAYOUT_CSS = ".wecom-im-theme {\n  --wc-nav: 60px;\n  --wc-list: clamp(250px, 21.85vw, 310px);\n  --dw-wc-header: 63px;\n  --dw-wc-chat-inset: clamp(16px, 1.4vw, 22px);\n  --dw-wc-divider: #e9eaec;\n  --dw-wc-selection: linear-gradient(90deg, #257ef0, #5d9bff);\n  --dw-wc-ink: #247bee;\n}\n\n.wecom-im-theme.wecom-dark {\n  --dw-wc-divider: var(--wc-divider);\n}\n\n.wecom-rail {\n  --dw-wc-rail-row: clamp(40px, 7.2vh, 50px);\n  padding: 0 0 10px;\n  border-right-color: var(--dw-wc-divider);\n  background: linear-gradient(180deg, #d4dae4, #d7dbe3);\n}\n\n.wecom-rail-head {\n  height: calc(var(--dw-wc-header) + 16px);\n  flex-basis: calc(var(--dw-wc-header) + 16px);\n  justify-content: center;\n  padding: 28px 0 0;\n}\n\n.wecom-rail-head .me-chip {\n  width: 36px;\n  height: 36px;\n  flex-basis: 36px;\n}\n\n.wecom-rail .wecom-rail-avatar {\n  width: 36px;\n  height: 36px;\n  border-radius: 7px;\n  background: #3c71b9;\n  font-size: 16px;\n  cursor: default;\n}\n.wecom-rail-avatar img[hidden], .wecom-rail-avatar span[hidden] { display: none; }\n\n.wecom-current-user-name { display: none; }\n\n.wecom-rail-items {\n  flex: 0 1 auto;\n  min-height: 0;\n  gap: 6px;\n  padding: 6px;\n  overflow: auto;\n  scrollbar-width: none;\n}\n\n.wecom-rail-bottom {\n  margin-top: auto;\n  padding: 6px 6px 0;\n}\n\n.wecom-rail-item {\n  height: var(--dw-wc-rail-row);\n  min-height: var(--dw-wc-rail-row);\n  flex: 0 0 var(--dw-wc-rail-row);\n  flex-direction: column;\n  justify-content: center;\n  gap: 5px;\n  padding: 3px 0;\n  border-radius: 6px;\n  color: #63718a;\n  font-size: 11px;\n  line-height: 1.25;\n  text-align: center;\n}\n\n.wecom-rail-item svg { width: 20px; height: 20px; color: #7d8b9d; }\n.wecom-rail-item.active { background: #c5d1e5; box-shadow: none; }\n.wecom-rail-item.active, .wecom-rail-item.active svg { color: var(--dw-wc-ink); }\n.wecom-rail-item[aria-hidden=\"true\"] { pointer-events: none; cursor: default; }\n.wecom-rail-item:is([data-rail-key=\"channels\"], [data-glyph=\"mail\"], [data-glyph=\"docs\"], [data-glyph=\"calendar\"], [data-glyph=\"check\"], [data-glyph=\"meeting\"]) svg {\n  width: 19px;\n  height: 19px;\n  padding: 2px;\n  border-radius: 4px;\n  background: #7d8b9d;\n  color: #edf1f7;\n}\n.wecom-rail-item[data-rail-key=\"channels\"].active svg { background: var(--dw-wc-ink); color: #fff; }\n.wecom-rail-item[data-glyph=\"check\"] svg { border-radius: 50%; }\n\n.wecom-rail-bottom .wecom-rail-item {\n  height: 44px;\n  min-height: 44px;\n  flex-basis: 44px;\n  font-size: 11px;\n}\n\n.wecom-rail-badge {\n  top: 4px;\n  right: 6px;\n  box-shadow: 0 0 0 2px #c5d1e5;\n}\n\n.wecom-rail .wecom-rail-badge:not([hidden]) { display: block !important; }\n\n.wecom-list-search,\n.wecom-chat-header,\n.wecom-member-header {\n  height: var(--dw-wc-header);\n  flex: 0 0 var(--dw-wc-header);\n  border-bottom: 1px solid var(--dw-wc-divider);\n  align-items: center;\n}\n\n.wecom-list-panel {\n  background: linear-gradient(180deg, #f7f8f9, #f1f2f4 49%, #fff 89%);\n  border-right-color: var(--dw-wc-divider);\n}\n\n.wecom-list-search { padding: 0 16px; }\n\n.wecom-list-search form,\n.wecom-list-add {\n  height: 32px;\n  background: #ecedee;\n}\n\n.wecom-list-add { width: 32px; }\n.wecom-list-search form > input[type=\"search\"] { font-size: 14px !important; }\n.wecom-list-body { padding: 1px 4px 4px; }\n.wecom-feed-pagination { padding: 12px; text-align: center; color: var(--wc-text-2); font-size: 12px; }\n\n.wecom-conv {\n  position: relative;\n  min-height: 64px;\n  gap: 14px;\n  padding: 9px 14px 9px 12px;\n  border-radius: 6px;\n}\n\n.wecom-conv::after {\n  position: absolute;\n  right: 12px;\n  bottom: 0;\n  left: 12px;\n  border-bottom: 1px solid var(--dw-wc-divider);\n  content: '';\n  pointer-events: none;\n}\n\n.wecom-conv.active {\n  background: var(--dw-wc-selection);\n  box-shadow: none;\n}\n\n.wecom-conv.active::after,\n.wecom-conv:last-child::after { display: none; }\n\n.wecom-conv-avatar {\n  width: 40px;\n  height: 40px;\n  border-radius: 6px;\n}\n\n.wecom-conv-info {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) auto;\n  column-gap: 8px;\n  row-gap: 4px;\n  align-items: baseline;\n  justify-content: stretch;\n}\n\n.wecom-conv-top,\n.wecom-conv-bottom { display: contents; }\n\n.wecom-conv-title { grid-area: 1 / 1; }\n.wecom-conv-name { color: #101419; font-size: 14px; font-weight: 600; }\n.wecom-conv-msg { grid-area: 2 / 1; }\n.wecom-conv-time { grid-area: 2 / 2; font-variant-numeric: tabular-nums; text-align: right; }\n.wecom-conv-msg:empty, .wecom-conv-time:empty { display: none; }\n.wecom-conv-badge { position: static; grid-area: 1 / 2; justify-self: end; }\n\n.wecom-conv-msg,\n.wecom-conv-time {\n  color: #969a9e;\n  font-size: 12px;\n}\n\nhtml.wecom-im-theme:not(.wecom-dark) .wecom-conv.active .wecom-conv-name { color: #fff !important; }\nhtml.wecom-im-theme:not(.wecom-dark) .wecom-conv.active :is(.wecom-conv-msg, .wecom-conv-time) { color: #bdd6ff !important; }\nhtml.wecom-im-theme.wecom-dark .wecom-conv.active { background: #244469 !important; }\n\n.wecom-chat-panel,\n.wecom-chat-body { background-color: #fff; }\n\n.wecom-chat-header { padding: 0 var(--dw-wc-chat-inset); }\n.wecom-chat-title { font-size: 18px; font-weight: 650; }\n.wecom-chat-sub { margin-top: 3px; }\n.wecom-chat-tools .dot,\n.wecom-chat-tools :is([title=\"cam\"], [title=\"phone\"], [title=\"dots\"]),\n.wecom-chat-actions :is(.wecom-topic-bookmark, .wecom-watermark-settings) { display: none; }\n.wecom-member-header { padding: 0 12px; }\n\n.wecom-chat-body {\n  gap: 18px;\n  padding: 18px var(--dw-wc-chat-inset) 24px;\n}\n\n.wecom-chat-body:is([data-douyin-detail], [data-douyin-group-detail]) { overscroll-behavior-y: none; }\n\n.wecom-chat-panel { --wecom-group-comments-width: clamp(270px, 29vw, 350px); }\n.wecom-chat-panel[data-douyin-group-comments-open] > .wecom-chat-body {\n  margin-inline-end: var(--wecom-group-comments-width);\n}\n.wecom-group-comments {\n  position: absolute;\n  inset: var(--dw-wc-header) 0 0 auto;\n  width: var(--wecom-group-comments-width);\n  z-index: 5;\n  display: flex;\n  flex-direction: column;\n  background: var(--wc-bg);\n  border-left: 1px solid var(--dw-wc-divider);\n  color: var(--wc-text);\n}\n.wecom-group-comments[hidden] { display: none; }\n.wecom-group-comments-header { display: flex; justify-content: space-between; align-items: center; padding: 8px 14px 0; }\n.wecom-group-comments-header button { font-size: 21px; }\n.wecom-group-comments-video { padding: 4px 14px 12px; color: var(--wc-text-2); font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }\n.wecom-detail-comments { display: flex; flex-direction: column; gap: inherit; }\n.wecom-group-comments .wecom-detail-comments {\n  flex: 1; min-height: 0; overflow: auto; gap: 12px; overscroll-behavior: contain;\n  padding: 12px; border-top: 1px solid var(--dw-wc-divider);\n}\n.wecom-group-comments .wecom-msg { max-width: 100%; }\n.wecom-group-comments .wecom-composer-card { min-height: 105px; }\n.wecom-group-comments .wecom-composer-tools { gap: 2px; }\n.wecom-group-comments .wecom-composer-tools :is(.wecom-icon-btn, .wecom-composer-decoration) { width: 27px; }\n.wecom-msg[data-douyin-group-playing] [data-douyin-card-cover] { display: none !important; }\n.wecom-msg[data-douyin-group-playing] .wecom-detail-media { width: min(360px, 33vw); max-width: 100%; margin-top: 8px; }\n\n@media (max-width: 820px) {\n  .wecom-chat-panel[data-douyin-group-comments-open] > .wecom-chat-body { margin-inline-end: 0; }\n  .wecom-group-comments { max-width: 92%; box-shadow: -8px 0 22px #0002; }\n  .wecom-msg[data-douyin-group-playing] .wecom-detail-media { width: min(360px, 65vw); }\n}\n\n.wecom-msg { max-width: min(84%, 660px); gap: 10px; align-items: flex-start; }\n.wecom-msg[data-douyin-message-kind=\"video\"] { max-width: min(84%, 430px); }\n.wecom-msg-avatar { width: 28px; height: 28px; border-radius: 5px; }\n.wecom-detail-author { display: flex; align-items: flex-start; gap: 10px; flex: none; }\n.wecom-detail-author .wecom-msg-avatar { color: var(--wc-text-2); background: var(--wc-hover); }\n.wecom-detail-work { min-width: 0; flex: 1; }\n.wecom-detail-media { inline-size: min(100%, 560px, max(235px, 64vh)); }\n.wecom-inline-player-status {\n  position: absolute;\n  inset: 0;\n  z-index: 1;\n  display: grid;\n  place-content: center;\n  justify-items: center;\n  gap: 9px;\n  color: #d1d7df;\n  background: #101318;\n  font-size: 13px;\n  line-height: 1.4;\n}\n.wecom-inline-player-status button {\n  border: 1px solid #ffffff52;\n  border-radius: 6px;\n  padding: 5px 10px;\n  background: #ffffff14;\n  color: inherit;\n  font: inherit;\n  cursor: pointer;\n}\n.wecom-detail-name { display: block; margin-top: 4px; font-size: 12px; color: var(--wc-text-2); }\n.wecom-chat-actions > button[hidden] { display: none; }\n.wecom-chat-actions .wecom-comments-jump {\n  width: auto;\n  padding: 0 8px;\n  color: var(--wc-text-2);\n  font-size: 13px;\n  white-space: nowrap;\n}\n.wecom-comments-empty { color: var(--wc-text-2); font-size: 13px; }\n.wecom-msg-meta .wecom-msg-name { color: inherit; font-size: inherit; margin: 0; }\n.wecom-msg-meta { color: #68768a; }\n\n.wecom-msg .wecom-msg-bubble {\n  padding: 9px 13px;\n  border-radius: 10px !important;\n  font-size: 15px;\n  line-height: 1.5;\n  box-shadow: none;\n}\n\n.wecom-msg-other .wecom-msg-bubble { background: #e1e1e3; }\n.wecom-msg-me .wecom-msg-bubble { background: #c9e7ff; }\n.wecom-msg .wecom-msg-bubble::before { content: none; }\n\n.wecom-msg-bubble .wecom-reply-reference {\n  margin: 0 0 8px;\n  padding: 5px 8px;\n  border-left-color: #7397cb;\n  background: transparent;\n}\n\n.wecom-msg-bubble .wecom-reply-reference-label { color: var(--wc-text-2); font-size: 12px; }\n.wecom-msg-bubble .wecom-reply-reference-preview { color: var(--wc-text-2); font-size: 12px; }\n.wecom-msg-bubble .wecom-reply-reference:hover { background: rgba(38, 77, 136, .08); }\n\n.wecom-composer {\n  min-height: 0;\n  padding: 0;\n  border-top: 1px solid var(--dw-wc-divider);\n  background: #fff;\n}\n\n.wecom-composer .wecom-composer-card,\n.wecom-composer .wecom-composer-card:hover {\n  min-height: clamp(116px, 23vh, 172px);\n  display: flex;\n  flex-direction: column;\n  border: 0;\n  border-radius: 0;\n  background: inherit;\n  box-shadow: none;\n}\n\n.wecom-composer-tools {\n  position: relative;\n  z-index: 431;\n  gap: 7px;\n  flex-wrap: wrap;\n  padding: 7px max(12px, calc(var(--dw-wc-chat-inset) - 4px)) 1px;\n}\n\n.wecom-composer-tools :is(.wecom-icon-btn, .wecom-composer-decoration) { width: 33px; height: 33px; color: var(--wc-text-2); }\n.wecom-composer-tools :is(.wecom-icon-btn, .wecom-composer-decoration) svg { width: 21px; height: 21px; }\n.wecom-composer-decoration { display: inline-flex; align-items: center; justify-content: center; }\n.wecom-composer-decoration.with-caret { width: 42px; gap: 5px; }\n.wecom-composer-decoration.with-caret::after { content: ''; border: 3px solid transparent; border-bottom: 0; border-top-color: currentColor; }\n.wecom-composer-tools .wecom-icon-btn:disabled { opacity: .42; cursor: default; }\n.wecom-composer-tools .wecom-compose-status { flex: 1; text-align: right; }\n.wecom-composer [hidden] { display: none !important; }\n.wecom-composer-emoji {\n  position: absolute;\n  inset: 100% auto auto var(--dw-wc-chat-inset);\n  display: flex;\n  gap: 3px;\n  padding: 6px;\n  border: 1px solid var(--dw-wc-divider);\n  border-radius: 8px;\n  background: var(--wc-bg);\n  box-shadow: 0 4px 12px #0002;\n}\n.wecom-composer-emoji button { border: 0; border-radius: 5px; padding: 4px; background: transparent; font-size: 19px; cursor: pointer; }\n.wecom-composer-emoji button:hover { background: var(--wc-hover); }\n.wecom-composer .wecom-send-btn { margin-right: 0; }\n.wecom-composer .wecom-send-btn:not(:disabled) { color: var(--dw-wc-ink); background: #e9f0fc; border-radius: 6px; }\n.wecom-composer .wecom-send-btn:not(:disabled):hover { background: #dce9fa; }\n\n.wecom-composer textarea.wecom-chat-compose {\n  flex: 1 1 auto;\n  min-height: 72px;\n  padding: 8px var(--dw-wc-chat-inset) 12px;\n  font-size: 15px;\n  outline: 0;\n}\n\n.wecom-composer .wecom-composer-card:focus-within { outline: 2px solid #7da4db; outline-offset: -2px; }\n.wecom-composer .wecom-reply-target { margin-inline: var(--dw-wc-chat-inset); }\n\n:is(.wecom-rail, .wecom-list-panel, .wecom-chat-panel) :is(button, a):focus-visible {\n  outline: 2px solid var(--wc-accent);\n  outline-offset: -2px;\n}\n\n@media (max-width: 1000px) {\n  .wecom-im-theme { --wc-nav: 60px !important; --dw-wc-header: 58px; }\n  .wecom-rail-items { padding-inline: 6px; }\n  .wecom-rail .wecom-rail-item > span:not(.wecom-rail-badge) { display: inline-flex !important; }\n  .wecom-chat-header { gap: 6px; }\n  .wecom-chat-tools, .wecom-chat-actions { gap: 0; }\n}\n\n@media (max-width: 520px) {\n  .wecom-im-theme { --dw-wc-chat-inset: 13px; }\n  .wecom-chat-tools { display: none; }\n  .wecom-chat-title { font-size: 16px; }\n  .wecom-msg { max-width: 100%; }\n}\n";
+const WE_COM_LAYOUT_CSS = ".wecom-im-theme {\n  --wc-nav: 60px;\n  --wc-list: clamp(250px, 21.85vw, 310px);\n  --dw-wc-header: 63px;\n  --dw-wc-chat-inset: clamp(16px, 1.4vw, 22px);\n  --dw-wc-divider: #e9eaec;\n  --dw-wc-selection: linear-gradient(90deg, #257ef0, #5d9bff);\n  --dw-wc-ink: #247bee;\n}\n\n.wecom-im-theme.wecom-dark {\n  --dw-wc-divider: var(--wc-divider);\n}\n\n.wecom-rail {\n  --dw-wc-rail-row: clamp(40px, 7.2vh, 50px);\n  padding: 0 0 10px;\n  border-right-color: var(--dw-wc-divider);\n  background: linear-gradient(180deg, #d4dae4, #d7dbe3);\n}\n\n.wecom-rail-head {\n  height: calc(var(--dw-wc-header) + 16px);\n  flex-basis: calc(var(--dw-wc-header) + 16px);\n  justify-content: center;\n  padding: 28px 0 0;\n}\n\n.wecom-rail-head .me-chip {\n  width: 36px;\n  height: 36px;\n  flex-basis: 36px;\n}\n\n.wecom-rail .wecom-rail-avatar {\n  width: 36px;\n  height: 36px;\n  border-radius: 7px;\n  background: #3c71b9;\n  font-size: 16px;\n  cursor: default;\n}\n.wecom-rail-avatar img[hidden], .wecom-rail-avatar span[hidden] { display: none; }\n.dw-feishu-profile-icon { display: none; }\n\n.wecom-current-user-name { display: none; }\n\n.wecom-rail-items {\n  flex: 0 1 auto;\n  min-height: 0;\n  gap: 6px;\n  padding: 6px;\n  overflow: auto;\n  scrollbar-width: none;\n}\n\n.wecom-rail-bottom {\n  margin-top: auto;\n  padding: 6px 6px 0;\n}\n\n.wecom-rail-item {\n  height: var(--dw-wc-rail-row);\n  min-height: var(--dw-wc-rail-row);\n  flex: 0 0 var(--dw-wc-rail-row);\n  flex-direction: column;\n  justify-content: center;\n  gap: 5px;\n  padding: 3px 0;\n  border-radius: 6px;\n  color: #63718a;\n  font-size: 11px;\n  line-height: 1.25;\n  text-align: center;\n}\n\n.wecom-rail-item svg { width: 20px; height: 20px; color: #7d8b9d; }\n.wecom-rail-item.active { background: #c5d1e5; box-shadow: none; }\n.wecom-rail-item.active, .wecom-rail-item.active svg { color: var(--dw-wc-ink); }\n.wecom-rail-item[aria-hidden=\"true\"] { pointer-events: none; cursor: default; }\n.wecom-rail-item[hidden] { display: none; }\n.wecom-rail-item:is([data-rail-key=\"channels\"], [data-glyph=\"mail\"], [data-glyph=\"docs\"], [data-glyph=\"calendar\"], [data-glyph=\"check\"], [data-glyph=\"meeting\"]) svg {\n  width: 19px;\n  height: 19px;\n  padding: 2px;\n  border-radius: 4px;\n  background: #7d8b9d;\n  color: #edf1f7;\n}\n.wecom-rail-item[data-rail-key=\"channels\"].active svg { background: var(--dw-wc-ink); color: #fff; }\n.wecom-rail-item[data-glyph=\"check\"] svg { border-radius: 50%; }\n\n.wecom-rail-bottom .wecom-rail-item {\n  height: 44px;\n  min-height: 44px;\n  flex-basis: 44px;\n  font-size: 11px;\n}\n\n.wecom-rail-badge {\n  top: 4px;\n  right: 6px;\n  box-shadow: 0 0 0 2px #c5d1e5;\n}\n\n.wecom-rail .wecom-rail-badge:not([hidden]) { display: block !important; }\n\n.wecom-list-search,\n.wecom-chat-header,\n.wecom-member-header {\n  height: var(--dw-wc-header);\n  flex: 0 0 var(--dw-wc-header);\n  border-bottom: 1px solid var(--dw-wc-divider);\n  align-items: center;\n}\n\n.wecom-list-panel {\n  background: linear-gradient(180deg, #f7f8f9, #f1f2f4 49%, #fff 89%);\n  border-right-color: var(--dw-wc-divider);\n}\n\n.wecom-list-search { padding: 0 16px; }\n\n.wecom-list-search form,\n.wecom-list-add {\n  height: 32px;\n  background: #ecedee;\n}\n\n.wecom-list-add { width: 32px; }\n.wecom-list-search form > input[type=\"search\"] { font-size: 14px !important; }\n.wecom-list-body { padding: 1px 4px 4px; }\n.wecom-feed-pagination { padding: 12px; text-align: center; color: var(--wc-text-2); font-size: 12px; }\n.wecom-reading-card { display: grid; gap: 6px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }\n.wecom-reading-summary { color: var(--wc-text-2); font-size: 12px; }\n.wecom-detail-media:has(.wecom-reading-body) { inline-size: min(100%, 760px); }\n.wecom-reading-body {\n  padding: 12px clamp(14px, 2vw, 24px);\n  border-radius: 10px;\n  background: var(--wc-bubble-other);\n  color: var(--wc-text);\n  line-height: 1.7;\n  overflow-wrap: anywhere;\n}\n.wecom-reading-body > :first-child { margin-block-start: 0; }\n.wecom-reading-body > :last-child { margin-block-end: 0; }\n.wecom-detail-work[data-douyin-reading] .wecom-detail-name { margin: 0 0 5px; }\n.wecom-reading-body img { display: block; max-width: 100%; height: auto; }\n.wecom-reading-body pre, .wecom-reading-body table { max-width: 100%; overflow-x: auto; }\n.wecom-reading-body blockquote { margin: 12px 0; padding-inline-start: 12px; border-inline-start: 2px solid var(--wc-text-2); }\n\n.wecom-conv {\n  position: relative;\n  min-height: 64px;\n  gap: 14px;\n  padding: 9px 14px 9px 12px;\n  border-radius: 6px;\n}\n\n.wecom-conv::after {\n  position: absolute;\n  right: 12px;\n  bottom: 0;\n  left: 12px;\n  border-bottom: 1px solid var(--dw-wc-divider);\n  content: '';\n  pointer-events: none;\n}\n\n.wecom-conv.active {\n  background: var(--dw-wc-selection);\n  box-shadow: none;\n}\n\n.wecom-conv.active::after,\n.wecom-conv:last-child::after { display: none; }\n\n.wecom-conv-avatar {\n  width: 40px;\n  height: 40px;\n  border-radius: 6px;\n}\n\n.wecom-conv-info {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) auto;\n  column-gap: 8px;\n  row-gap: 4px;\n  align-items: baseline;\n  justify-content: stretch;\n}\n\n.wecom-conv-top,\n.wecom-conv-bottom { display: contents; }\n\n.wecom-conv-title { grid-area: 1 / 1; }\n.wecom-conv-name { color: #101419; font-size: 14px; font-weight: 600; }\n.wecom-conv-msg { grid-area: 2 / 1; }\n.wecom-conv-time { grid-area: 2 / 2; font-variant-numeric: tabular-nums; text-align: right; }\n.wecom-conv-msg:empty, .wecom-conv-time:empty { display: none; }\n.wecom-conv-badge { position: static; grid-area: 1 / 2; justify-self: end; }\n\n.wecom-conv-msg,\n.wecom-conv-time {\n  color: #969a9e;\n  font-size: 12px;\n}\n\nhtml.wecom-im-theme:not(.wecom-dark) .wecom-conv.active .wecom-conv-name { color: #fff !important; }\nhtml.wecom-im-theme:not(.wecom-dark) .wecom-conv.active :is(.wecom-conv-msg, .wecom-conv-time) { color: #bdd6ff !important; }\nhtml.wecom-im-theme.wecom-dark .wecom-conv.active { background: #244469 !important; }\n\n.wecom-chat-panel,\n.wecom-chat-body { background-color: #fff; }\n\n.wecom-chat-header { padding: 0 var(--dw-wc-chat-inset); }\n.wecom-chat-title { font-size: 18px; font-weight: 650; }\n.wecom-chat-sub { margin-top: 3px; }\n.wecom-chat-tools .dot,\n.wecom-chat-tools :is([title=\"cam\"], [title=\"phone\"], [title=\"dots\"]),\n.wecom-chat-actions :is(.wecom-topic-bookmark, .wecom-watermark-settings) { display: none; }\n.wecom-member-header { padding: 0 12px; }\n\n.wecom-chat-body {\n  gap: 18px;\n  padding: 18px var(--dw-wc-chat-inset) 24px;\n}\n\n.wecom-chat-body:is([data-douyin-detail], [data-douyin-group-detail]) { overscroll-behavior-y: none; }\n\n.wecom-chat-panel { --wecom-group-comments-width: clamp(270px, 29vw, 350px); }\n.wecom-chat-panel[data-douyin-group-comments-open] > .wecom-chat-body {\n  margin-inline-end: var(--wecom-group-comments-width);\n}\n.wecom-group-comments {\n  position: absolute;\n  inset: var(--dw-wc-header) 0 0 auto;\n  width: var(--wecom-group-comments-width);\n  z-index: 5;\n  display: flex;\n  flex-direction: column;\n  background: var(--wc-bg);\n  border-left: 1px solid var(--dw-wc-divider);\n  color: var(--wc-text);\n}\n.wecom-group-comments[hidden] { display: none; }\n.wecom-group-comments-header { display: flex; justify-content: space-between; align-items: center; padding: 8px 14px 0; }\n.wecom-group-comments-header button { font-size: 21px; }\n.wecom-group-comments-video { padding: 4px 14px 12px; color: var(--wc-text-2); font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }\n.wecom-detail-comments { display: flex; flex-direction: column; gap: inherit; }\n.wecom-group-comments .wecom-detail-comments {\n  flex: 1; min-height: 0; overflow: auto; gap: 12px; overscroll-behavior: contain;\n  padding: 12px; border-top: 1px solid var(--dw-wc-divider);\n}\n.wecom-group-comments .wecom-msg { max-width: 100%; }\n.wecom-group-comments .wecom-composer-card { min-height: 105px; }\n.wecom-group-comments .wecom-composer-tools { gap: 2px; }\n.wecom-group-comments .wecom-composer-tools :is(.wecom-icon-btn, .wecom-composer-decoration) { width: 27px; }\n.wecom-msg[data-douyin-group-playing] [data-douyin-card-cover] { display: none !important; }\n.wecom-msg[data-douyin-group-playing] .wecom-detail-media { width: min(360px, 33vw); max-width: 100%; margin-top: 8px; }\n\n@media (max-width: 820px) {\n  .wecom-chat-panel[data-douyin-group-comments-open] > .wecom-chat-body { margin-inline-end: 0; }\n  .wecom-group-comments { max-width: 92%; box-shadow: -8px 0 22px #0002; }\n  .wecom-msg[data-douyin-group-playing] .wecom-detail-media { width: min(360px, 65vw); }\n}\n\n.wecom-msg { max-width: min(84%, 660px); gap: 10px; align-items: flex-start; }\n.wecom-msg[data-douyin-message-kind=\"video\"] { max-width: min(84%, 430px); }\n.wecom-msg-avatar { width: 28px; height: 28px; border-radius: 5px; }\n.wecom-detail-author { display: flex; align-items: flex-start; gap: 10px; flex: none; }\n.wecom-detail-author .wecom-msg-avatar { color: var(--wc-text-2); background: var(--wc-hover); }\n.wecom-detail-work { min-width: 0; flex: 1; }\n.wecom-detail-media { inline-size: min(100%, 560px, max(235px, 64vh)); }\n.wecom-inline-player-status {\n  position: absolute;\n  inset: 0;\n  z-index: 1;\n  display: grid;\n  place-content: center;\n  justify-items: center;\n  gap: 9px;\n  color: #d1d7df;\n  background: #101318;\n  font-size: 13px;\n  line-height: 1.4;\n}\n.wecom-inline-player-status button {\n  border: 1px solid #ffffff52;\n  border-radius: 6px;\n  padding: 5px 10px;\n  background: #ffffff14;\n  color: inherit;\n  font: inherit;\n  cursor: pointer;\n}\n.wecom-detail-name { display: block; margin-top: 4px; font-size: 12px; color: var(--wc-text-2); }\n.wecom-chat-actions > button[hidden] { display: none; }\n.wecom-chat-refresh[data-douyin-refresh-feed] {\n  display: inline-flex;\n  align-items: center;\n  gap: 5px;\n  width: auto;\n  padding: 0 8px;\n  color: var(--wc-text-2);\n  font-size: 13px;\n  white-space: nowrap;\n}\n.wecom-chat-actions .wecom-comments-jump {\n  width: auto;\n  padding: 0 8px;\n  color: var(--wc-text-2);\n  font-size: 13px;\n  white-space: nowrap;\n}\n.wecom-comments-empty { color: var(--wc-text-2); font-size: 13px; }\n.wecom-msg-meta .wecom-msg-name { color: inherit; font-size: inherit; margin: 0; }\n.wecom-msg-meta { color: #68768a; }\n\n.wecom-msg .wecom-msg-bubble {\n  padding: 9px 13px;\n  border-radius: 10px !important;\n  font-size: 15px;\n  line-height: 1.5;\n  box-shadow: none;\n}\n\n.wecom-msg-other .wecom-msg-bubble { background: #e1e1e3; }\n.wecom-msg-me .wecom-msg-bubble { background: #c9e7ff; }\n.wecom-msg .wecom-msg-bubble::before { content: none; }\n\n.wecom-msg-bubble .wecom-reply-reference {\n  margin: 0 0 8px;\n  padding: 5px 8px;\n  border-left-color: #7397cb;\n  background: transparent;\n}\n\n.wecom-msg-bubble .wecom-reply-reference-label { color: var(--wc-text-2); font-size: 12px; }\n.wecom-msg-bubble .wecom-reply-reference-preview { color: var(--wc-text-2); font-size: 12px; }\n.wecom-msg-bubble .wecom-reply-reference:hover { background: rgba(38, 77, 136, .08); }\n\n.wecom-composer {\n  min-height: 0;\n  padding: 0;\n  border-top: 1px solid var(--dw-wc-divider);\n  background: #fff;\n}\n\n.wecom-composer .wecom-composer-card,\n.wecom-composer .wecom-composer-card:hover {\n  min-height: clamp(116px, 23vh, 172px);\n  display: flex;\n  flex-direction: column;\n  border: 0;\n  border-radius: 0;\n  background: inherit;\n  box-shadow: none;\n}\n\n.wecom-composer-tools {\n  position: relative;\n  z-index: 431;\n  gap: 7px;\n  flex-wrap: wrap;\n  padding: 7px max(12px, calc(var(--dw-wc-chat-inset) - 4px)) 1px;\n}\n\n.wecom-composer-tools :is(.wecom-icon-btn, .wecom-composer-decoration) { width: 33px; height: 33px; color: var(--wc-text-2); }\n.wecom-composer-tools :is(.wecom-icon-btn, .wecom-composer-decoration) svg { width: 21px; height: 21px; }\n.wecom-composer-decoration { display: inline-flex; align-items: center; justify-content: center; }\n.wecom-composer-decoration.with-caret { width: 42px; gap: 5px; }\n.wecom-composer-decoration.with-caret::after { content: ''; border: 3px solid transparent; border-bottom: 0; border-top-color: currentColor; }\n.wecom-composer-tools .wecom-icon-btn:disabled { opacity: .42; cursor: default; }\n.wecom-composer-tools .wecom-compose-status { flex: 1; text-align: right; }\n.wecom-composer [hidden] { display: none !important; }\n.wecom-composer-emoji {\n  position: absolute;\n  inset: 100% auto auto var(--dw-wc-chat-inset);\n  display: flex;\n  gap: 3px;\n  padding: 6px;\n  border: 1px solid var(--dw-wc-divider);\n  border-radius: 8px;\n  background: var(--wc-bg);\n  box-shadow: 0 4px 12px #0002;\n}\n.wecom-composer-emoji button { border: 0; border-radius: 5px; padding: 4px; background: transparent; font-size: 19px; cursor: pointer; }\n.wecom-composer-emoji button:hover { background: var(--wc-hover); }\n.wecom-composer .wecom-send-btn { margin-right: 0; }\n.wecom-composer .wecom-send-btn:not(:disabled) { color: var(--dw-wc-ink); background: #e9f0fc; border-radius: 6px; }\n.wecom-composer .wecom-send-btn:not(:disabled):hover { background: #dce9fa; }\n\n.wecom-composer textarea.wecom-chat-compose {\n  flex: 1 1 auto;\n  min-height: 72px;\n  padding: 8px var(--dw-wc-chat-inset) 12px;\n  font-size: 15px;\n  outline: 0;\n}\n\n.wecom-composer .wecom-composer-card:focus-within { outline: 2px solid #7da4db; outline-offset: -2px; }\n.wecom-composer .wecom-reply-target { margin-inline: var(--dw-wc-chat-inset); }\n\n:is(.wecom-rail, .wecom-list-panel, .wecom-chat-panel) :is(button, a):focus-visible {\n  outline: 2px solid var(--wc-accent);\n  outline-offset: -2px;\n}\n\n@media (max-width: 1000px) {\n  .wecom-im-theme { --wc-nav: 60px !important; --dw-wc-header: 58px; }\n  .wecom-rail-items { padding-inline: 6px; }\n  .wecom-rail .wecom-rail-item > span:not(.wecom-rail-badge) { display: inline-flex !important; }\n  .wecom-chat-header { gap: 6px; }\n  .wecom-chat-tools, .wecom-chat-actions { gap: 0; }\n}\n\n@media (max-width: 520px) {\n  .wecom-im-theme { --dw-wc-chat-inset: 13px; }\n  .wecom-chat-tools { display: none; }\n  .wecom-chat-title { font-size: 16px; }\n  .wecom-msg { max-width: 100%; }\n}\n";
+const FEISHU_LAYOUT_CSS = "html.wecom-im-theme.dw-feishu {\n  --wc-nav: clamp(142px, 13vw, 234px);\n  --wc-list: clamp(292px, 36.5vw, 550px);\n  --wc-font: -apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Microsoft YaHei\", sans-serif;\n  --wc-bg: #fafbfd;\n  --wc-text: #212a38;\n  --wc-text-2: #495768;\n  --wc-text-3: #687789;\n  --wc-accent: #4159a5;\n  --wc-hover: #eef2f8;\n  --wc-bubble-other: #edf1f7;\n  --wc-bubble-me: #e4ebfd;\n  --dw-wc-header: 62px;\n  --dw-wc-divider: #dae2ed;\n  --dw-wc-ink: var(--wc-accent);\n  --dw-fs-frame: #e1e8f2;\n  --dw-fs-rail: linear-gradient(155deg, #e9f1f8 0%, #e3ecf5 47%, #dfe5f0 100%);\n  --dw-fs-rail-ink: #34465a;\n  --dw-fs-rail-icon: #878d95;\n  --dw-fs-rail-active: #f9fafc;\n  --dw-fs-rail-active-ink: #1a1a1a;\n  --dw-fs-rail-control: #d9e3ef;\n  --dw-fs-rail-outline: #98abc6;\n  --dw-fs-rail-avatar: #e0effd;\n  --dw-fs-profile-ink: #6c89ae;\n  --dw-fs-selection: #e8edfc;\n  --dw-fs-strong: #334787;\n  --dw-fs-gap: 6px;\n  background: var(--dw-fs-frame);\n}\n\nhtml.wecom-im-theme.dw-feishu.wecom-dark {\n  --wc-bg: #1c2c30;\n  --wc-surface-1: var(--wc-bg);\n  --wc-surface-2: #23383e;\n  --wc-text: #e3efed;\n  --wc-text-2: #b8cecb;\n  --wc-text-3: #a5bcb9;\n  --wc-accent: #7ee0c7;\n  --wc-bubble-other: #2a4046;\n  --wc-bubble-me: #234e47;\n  --wc-divider: #395058;\n  --dw-wc-divider: var(--wc-divider);\n  --dw-fs-frame: #122327;\n  --dw-fs-rail: #172f38;\n  --dw-fs-rail-ink: #d5e8eb;\n  --dw-fs-rail-icon: #b7d0d3;\n  --dw-fs-rail-active: #35636a;\n  --dw-fs-rail-active-ink: #f0fffc;\n  --dw-fs-rail-control: #304f59;\n  --dw-fs-rail-outline: #658a8f;\n  --dw-fs-rail-avatar: #2c6e73;\n  --dw-fs-profile-ink: #d5e8eb;\n  --dw-fs-selection: #28534c;\n  --dw-fs-strong: #c9f2e8;\n}\n\nhtml.wecom-im-theme.dw-feishu,\nhtml.wecom-im-theme.dw-feishu body { background: var(--dw-fs-frame) !important; }\n\n.dw-feishu :is(.wecom-rail, .wecom-list-panel, .wecom-chat-panel) {\n  top: var(--dw-fs-gap);\n  bottom: var(--dw-fs-gap);\n  overflow: hidden;\n  border: 0;\n  border-radius: 13px;\n}\n\nhtml.wecom-im-theme.dw-feishu .wecom-rail {\n  inset: 0 auto 0 0;\n  width: calc(var(--wc-nav) - 2px);\n  padding: 38px 0 12px;\n  border-radius: 0 13px 13px 0;\n  background: var(--dw-fs-rail) !important;\n}\n\n.dw-feishu .wecom-rail-head {\n  height: 34px;\n  flex-basis: 34px;\n  justify-content: space-between;\n  padding: 0 11px;\n}\n\n.dw-feishu .wecom-rail-head .me-chip { width: 27px; height: 27px; flex-basis: 27px; }\n.dw-feishu .wecom-rail .wecom-rail-avatar { width: 27px; height: 27px; border-radius: 50%; background: var(--dw-fs-rail-avatar) !important; }\n.dw-feishu .wecom-rail-avatar > span > span { display: none; }\n.dw-feishu .dw-feishu-profile-icon { display: block; width: 14px; height: 14px; color: var(--dw-fs-profile-ink); }\n.dw-feishu .wecom-rail-items { gap: 3.5px; padding: 2.5px 7px 0; }\n.dw-feishu .wecom-rail-bottom { display: flex; gap: 7px; padding: 0 13px; }\n\nhtml.wecom-im-theme.dw-feishu .wecom-rail-item {\n  --dw-wc-rail-row: 29px;\n  flex-direction: row;\n  justify-content: flex-start;\n  gap: 8px;\n  padding: 0 8px;\n  line-height: 1.15;\n  font-size: 13px;\n  color: var(--dw-fs-rail-ink) !important;\n  text-align: start;\n}\n\nhtml.wecom-im-theme.dw-feishu .wecom-rail-item svg {\n  width: 17px;\n  height: 17px;\n  color: var(--dw-fs-rail-icon) !important;\n  padding: 0;\n  background: none;\n}\n\nhtml.wecom-im-theme.dw-feishu .wecom-rail-item.active {\n  color: var(--dw-fs-rail-active-ink) !important;\n  background: var(--dw-fs-rail-active) !important;\n  box-shadow: none;\n}\nhtml.wecom-im-theme.dw-feishu .wecom-rail-item[data-rail-key=\"chat\"].active { font-weight: 650; }\nhtml.wecom-im-theme.dw-feishu .wecom-rail-item.active svg { color: currentColor !important; }\n\n.dw-feishu .wecom-rail-badge { top: 7px; right: 8px; min-width: 17px; height: 14px; line-height: 14px; box-shadow: none; }\nhtml.wecom-im-theme.dw-feishu .wecom-rail-head .wecom-rail-item,\nhtml.wecom-im-theme.dw-feishu .wecom-rail-bottom .wecom-rail-item {\n  flex: 0 0 24px;\n  width: 24px;\n  min-width: 24px;\n  height: 24px;\n  min-height: 24px;\n  padding: 0;\n  justify-content: center;\n  border-radius: 7px;\n}\n.dw-feishu :is(.wecom-rail-head, .wecom-rail-bottom) .wecom-rail-item > span { display: none !important; }\n.dw-feishu .wecom-rail-head .wecom-rail-item svg { width: 20px; height: 20px; }\n.dw-feishu .wecom-rail-bottom .wecom-rail-item svg { width: 14px; height: 14px; }\nhtml.wecom-im-theme.dw-feishu .wecom-rail-bottom .wecom-rail-item { background: var(--dw-fs-rail-control); }\n.dw-feishu .wecom-rail-item[data-rail-key=\"appearance\"] { border: 1px solid var(--dw-fs-rail-outline); }\n\nhtml.wecom-im-theme.dw-feishu .wecom-list-panel {\n  width: calc(var(--wc-list) - var(--dw-fs-gap));\n  background: var(--wc-bg) !important;\n}\n\n.dw-feishu-list-heading {\n  display: flex;\n  align-items: center;\n  flex: 0 0 44px;\n  margin: 0;\n  padding: 0 22px;\n  border-bottom: 1px solid var(--dw-wc-divider);\n  font: 650 21px/1.15 var(--wc-font);\n  color: var(--wc-text);\n}\n\n.dw-feishu-list-heading::before {\n  content: '';\n  width: 4px;\n  height: 17px;\n  margin-inline-end: 10px;\n  border-radius: 2px;\n  background: var(--wc-accent);\n}\n.dw-feishu-list-heading[hidden], .dw-feishu-pin[hidden] { display: none; }\n.dw-feishu .dw-feishu-rail-assistant { cursor: default; }\n.dw-feishu .dw-feishu-rail-assistant:hover { background: transparent; }\n.dw-feishu .dw-feishu-assistant-avatar { border-radius: 50%; flex: none; }\nhtml.wecom-im-theme.dw-feishu .dw-feishu-rail-assistant .dw-feishu-assistant-avatar { width: 16px; height: 16px; }\n.dw-feishu-pin {\n  display: grid;\n  flex: none;\n  align-self: flex-start;\n  justify-items: center;\n  gap: 3px;\n  margin: 3px 14px 0;\n  padding: 4px 6px 5px;\n  color: var(--wc-text-2);\n  font-size: 11px;\n}\n.dw-feishu-pin .dw-feishu-assistant-avatar { width: 33px; height: 33px; }\n.dw-feishu .wecom-list-search { height: 44px; flex-basis: 44px; border: 0; }\n.dw-feishu .wecom-rail .wecom-list-search { margin-top: 2px; padding: 0 7px; }\n.dw-feishu .wecom-rail .wecom-list-add { display: none; }\nhtml.wecom-im-theme.dw-feishu .wecom-rail .wecom-list-search form {\n  min-width: 0;\n  height: 29px;\n  padding: 0 9px;\n  color: var(--dw-fs-rail-ink) !important;\n  background: var(--dw-fs-rail-control) !important;\n  box-shadow: inset 0 0 0 1px rgb(72 95 127 / 13%);\n  border-radius: 7px;\n}\nhtml.wecom-im-theme.dw-feishu .wecom-rail .wecom-list-search form :is(input, svg),\nhtml.wecom-im-theme.dw-feishu .wecom-rail .wecom-list-search form input::placeholder {\n  color: var(--dw-fs-rail-ink) !important;\n}\n.dw-feishu .wecom-rail .wecom-list-search form:focus-within { outline: 2px solid var(--wc-accent); }\n.dw-feishu .dw-feishu-search-key:not([hidden]) {\n  flex: none;\n  padding: 1px 3px;\n  border-radius: 4px;\n  color: var(--dw-fs-rail-icon);\n  font: 10px/1.3 var(--wc-font);\n  white-space: nowrap;\n}\n.dw-feishu .wecom-list-body { padding: 8px; }\n\n.dw-feishu .wecom-conv {\n  min-height: 54px;\n  margin-block-end: 2px;\n  padding: 7px 13px;\n  border-radius: 9px;\n  gap: 10px;\n  transition: none;\n}\n\n.dw-feishu .wecom-conv::after { left: 58px; }\n.dw-feishu .wecom-conv-avatar { width: 34px; height: 34px; border-radius: 50%; }\n.dw-feishu .wecom-conv-info { grid-template-columns: minmax(0, 1fr) auto auto; row-gap: 4px; }\n.dw-feishu .wecom-conv-title { grid-area: 1 / 1; }\n.dw-feishu .wecom-conv-time { grid-area: 1 / 2 / 2 / 3; }\n.dw-feishu .wecom-conv-msg { grid-area: 2 / 1 / 3 / 3; }\n.dw-feishu .wecom-conv-badge { grid-area: 1 / 3 / 3 / 4; align-self: center; }\n.dw-feishu .wecom-conv-name { color: var(--wc-text); font-size: 14px; font-weight: 550; }\n.dw-feishu .wecom-conv-msg, .dw-feishu .wecom-conv-time { color: var(--wc-text-3); }\nhtml.wecom-im-theme.dw-feishu .wecom-conv.active { background: var(--dw-fs-selection) !important; }\n.dw-feishu .wecom-conv.active::before {\n  position: absolute;\n  inset: 12px auto 12px 0;\n  width: 3px;\n  border-radius: 2px;\n  background: var(--wc-accent);\n  content: '';\n}\nhtml.wecom-im-theme.dw-feishu .wecom-conv.active .wecom-conv-name { color: var(--dw-fs-strong) !important; }\nhtml.wecom-im-theme.dw-feishu .wecom-conv.active :is(.wecom-conv-msg, .wecom-conv-time) { color: var(--wc-text-2) !important; }\n\n.dw-feishu .wecom-chat-panel { right: var(--dw-fs-gap); }\nhtml.wecom-im-theme.dw-feishu.wecom-members-open .wecom-chat-panel { right: calc(var(--wc-members) + var(--dw-fs-gap)); }\nhtml.wecom-im-theme.dw-feishu :is(.wecom-chat-panel, .wecom-chat-header, .wecom-chat-body, .wecom-composer) {\n  background: var(--wc-bg) !important;\n}\n.dw-feishu .wecom-chat-header { padding-inline: 20px; border-color: var(--dw-wc-divider); }\n.dw-feishu .wecom-chat-title { color: var(--wc-text); font-size: 18px; }\n.dw-feishu .wecom-chat-sub { color: var(--wc-text-3); }\n.dw-feishu .wecom-chat-avatar:not(:empty) {\n  display: grid !important;\n  place-items: center;\n  width: 37px;\n  height: 37px;\n  border-radius: 50%;\n  background: var(--dw-fs-selection);\n  color: var(--dw-fs-strong);\n}\n.dw-feishu .wecom-chat-avatar img { width: 100%; height: 100%; object-fit: cover; }\n.dw-feishu .wecom-chat-avatar svg { width: 20px; height: 20px; }\nhtml.wecom-im-theme.dw-feishu .dw-feishu-group-avatar {\n  display: grid;\n  place-items: center;\n  color: #fff;\n  background: linear-gradient(135deg, #7565ec, #927eef) !important;\n}\n.dw-feishu .dw-feishu-group-avatar svg { width: 22px; height: 22px; }\n.dw-feishu .wecom-chat-body { padding-inline: clamp(16px, 2vw, 30px); }\n.dw-feishu .wecom-msg-avatar { width: 32px; height: 32px; border-radius: 50%; }\nhtml.wecom-im-theme.dw-feishu .wecom-msg-other .wecom-msg-bubble { background: var(--wc-bubble-other) !important; }\nhtml.wecom-im-theme.dw-feishu .wecom-msg-me .wecom-msg-bubble { background: var(--wc-bubble-me) !important; }\n.dw-feishu .wecom-msg .wecom-msg-bubble { padding: 10px 14px; border-radius: 4px 12px 12px !important; }\n.dw-feishu .wecom-msg-me .wecom-msg-bubble { border-radius: 12px 4px 12px 12px !important; }\n.dw-feishu .wecom-msg-meta { color: var(--wc-text-3); }\nhtml.wecom-im-theme.dw-feishu .wecom-reply-reference {\n  background: var(--dw-fs-selection) !important;\n  border-left-color: var(--wc-accent) !important;\n}\nhtml.wecom-im-theme.dw-feishu .wecom-reply-reference-label { color: var(--dw-fs-strong) !important; }\n\n.dw-feishu .wecom-composer { padding: 8px clamp(12px, 2vw, 26px) 14px; border: 0; }\n.dw-feishu .wecom-group-comments .wecom-composer { padding: 6px 8px 10px; }\n.dw-feishu .wecom-composer :is(.wecom-composer-card, .wecom-composer-card:hover) {\n  min-height: auto;\n  position: relative;\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) repeat(5, auto);\n  align-items: center;\n  column-gap: 2px;\n  padding: 3px 7px;\n  border: 1px solid var(--dw-wc-divider);\n  border-radius: 10px;\n  background: var(--wc-bg);\n}\n.dw-feishu .wecom-composer .wecom-composer-card:focus-within { outline-color: var(--wc-accent); }\n.dw-feishu .wecom-composer-tools { display: contents; }\n.dw-feishu .wecom-composer-tools .wecom-composer-decoration { display: none; }\n.dw-feishu .wecom-composer-tools > button { grid-row: 2; }\n.dw-feishu .wecom-composer-tools .wecom-compose-status { grid-area: 3 / 1 / 4 / -1; text-align: start; }\n.dw-feishu .wecom-compose-status:not(:empty) { padding: 3px 8px 5px; }\n.dw-feishu .wecom-composer .wecom-reply-target {\n  grid-area: 1 / 1 / 2 / -1;\n  margin: 4px 3px 0;\n  border-left-color: var(--wc-accent);\n  background: var(--dw-fs-selection);\n  color: var(--wc-text-2);\n}\n.dw-feishu .wecom-composer textarea.wecom-chat-compose {\n  grid-area: 2 / 1;\n  box-sizing: border-box;\n  min-height: 40px;\n  width: 100%;\n  height: 46px;\n  padding: 13px 8px 8px;\n  font-size: 14px;\n  line-height: 20px;\n  resize: none;\n  background: none;\n  color: var(--wc-text);\n  caret-color: var(--wc-accent);\n}\n.dw-feishu .wecom-composer textarea.wecom-chat-compose:disabled { -webkit-text-fill-color: var(--wc-text-3); }\n.dw-feishu .wecom-composer textarea.wecom-chat-compose::placeholder { color: var(--wc-text-3); }\n.dw-feishu .wecom-composer-emoji { inset: auto 8px calc(100% + 5px) auto; z-index: 431; }\n.dw-feishu .wecom-composer .wecom-send-btn { padding-inline: 10px; background: var(--wc-bubble-other); color: var(--wc-text-3); }\nhtml.wecom-im-theme.dw-feishu .wecom-composer .wecom-send-btn:not(:disabled) {\n  color: var(--dw-fs-strong) !important;\n  background: var(--dw-fs-selection) !important;\n}\n\n@media (max-width: 1230px) {\n  .dw-feishu .wecom-chat-panel[data-douyin-group-comments-open] > .wecom-chat-body { margin-inline-end: 0; }\n  .dw-feishu .wecom-group-comments { max-width: 94%; box-shadow: -6px 0 20px #0002; }\n}\n\n@media (max-width: 1100px) {\n  html.wecom-im-theme.dw-feishu.wecom-members-open .wecom-chat-panel { right: var(--dw-fs-gap); }\n}\n\n@media (max-width: 1079px) {\n  html.wecom-im-theme.dw-feishu { --wc-nav: 66px !important; }\n  html.wecom-im-theme.dw-feishu .wecom-rail { padding-top: 8px; }\n  .dw-feishu .wecom-rail-head { height: 62px; flex-basis: 62px; flex-direction: column; gap: 4px; padding: 0; }\n  .dw-feishu .wecom-rail-bottom { justify-content: center; flex-wrap: wrap; gap: 3px; padding: 0 3px; }\n  html.wecom-im-theme.dw-feishu .wecom-rail-item { justify-content: center; padding: 0; }\n  html.wecom-im-theme.dw-feishu .wecom-rail-item > span:not(.wecom-rail-badge) { display: none !important; }\n  .dw-feishu .wecom-rail .wecom-rail-badge { top: 3px; right: 2px; }\n}\n\n@media (max-width: 1000px) {\n  html.wecom-im-theme.dw-feishu.wecom-locked .wecom-list-panel {\n    width: calc(100% - var(--wc-nav) - var(--dw-fs-gap));\n  }\n}\n\n@media (max-width: 520px) {\n  html.wecom-im-theme.dw-feishu { --dw-fs-gap: 4px; --dw-wc-header: 54px; --wc-nav: 51px !important; }\n  .dw-feishu .wecom-rail-head .me-chip, .dw-feishu .wecom-rail .wecom-rail-avatar { width: 29px; height: 29px; }\n  .dw-feishu .wecom-chat-header { padding-inline: 8px; }\n  .dw-feishu .wecom-chat-avatar:not(:empty) { width: 28px; height: 28px; }\n  .dw-feishu .wecom-chat-title { font-size: 15px; }\n  .dw-feishu .wecom-composer-tools button[data-composer-action=\"channels\"] { display: none; }\n  .dw-feishu .wecom-composer :is(.wecom-composer-card, .wecom-composer-card:hover) { grid-template-columns: minmax(0, 1fr) repeat(4, auto); }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .dw-feishu :is(.wecom-chat-panel, .wecom-composer-card) { transition: none; }\n}\n";
 // Douyin data and events for the verbatim WeCom presentation, loaded into its own document.
 const wecomWorkspaceGlyphs = {
   messages: '<path d="M4 10.5c0-3.4 3.4-6 8-6s8 2.6 8 6-3.4 6-8 6c-.9 0-1.8-.1-2.6-.3L5.3 19l.8-4.1C4.8 13.8 4 12.3 4 10.5Z"/><path d="M8.5 10.5h7"/>',
+  conversations: '<path fill="#336df4" stroke="none" d="M3.1 8.9c0-3.3 3-5.8 6.9-5.8 3.7 0 6.7 2.5 6.7 5.8 0 3.2-3 5.7-6.7 5.7-.8 0-1.5-.1-2.3-.3l-3.8 1 .8-3A5.2 5.2 0 0 1 3.1 8.9Z"/><path fill="#33d6c1" stroke="none" d="M10.2 14c0-2.7 2.4-4.9 5.7-4.9 3.2 0 5.8 2.2 5.8 4.9 0 1.1-.4 2.2-1.2 3l.6 2.7-3.2-.9c-.6.1-1.3.2-2 .2-3.3 0-5.7-2.2-5.7-5Z"/>',
+  group: '<g fill="currentColor" stroke="none"><circle cx="9" cy="7.5" r="3.2"/><circle cx="17.1" cy="9.2" r="2.5"/><path d="M2.8 17v2.3c0 .6.5 1 1 1h10.4c.6 0 1-.4 1-1V17a5.6 5.6 0 0 0-5.6-5.6H8.4A5.6 5.6 0 0 0 2.8 17Zm13.7 2.6v-2.5c0-1.7-.6-3.3-1.6-4.4.7-.4 1.5-.6 2.4-.6 2.4 0 4.3 1.8 4.3 4.1v2.4c0 .6-.4 1-1 1Z"/></g>',
   hash: '<path d="M10 4 7 20M17 4l-3 16M5 9h15M4 15h15"/>',
   mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4 7 8 6 8-6"/>',
   docs: '<path d="M6 3.5h8l4 4v13H6zM14 4v4h4M9 12h6m-6 4h6"/>',
@@ -5040,6 +5962,17 @@ const wecomWorkspaceGlyphs = {
   meeting: '<path d="m4 15 5-5 3 3 4-4 4 4m-16 5 5-5 3 3 4-4 4 4"/>',
   dots: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
   workspace: '<path d="M4 20V10l6-3v13H4Zm8 0V4l8 3v13h-8Zm3-10h2m-2 4h2"/>',
+  profile: '<g fill="currentColor" stroke="none"><circle cx="12" cy="7.7" r="3.2"/><path d="M5.8 17.6a6.2 6.2 0 0 1 12.4 0c0 1.3-1 2-2.2 2H8c-1.3 0-2.2-.7-2.2-2Z"/></g>',
+  assistant: '<path fill="#dce9fb" stroke="none" d="M0 0h24v24H0z"/><path fill="#526ca8" stroke="none" d="M7 8h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2Z"/><path stroke="#526ca8" d="M12 8V5.5"/><circle cx="9" cy="12.8" r="1" fill="#fff" stroke="none"/><circle cx="15" cy="12.8" r="1" fill="#fff" stroke="none"/>',
+  channelPicker: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8m-4-4h8"/>',
+  cloudDocs: '<g fill="currentColor" stroke="none"><path fill-rule="evenodd" d="M6 3h9a2 2 0 0 1 2 2v4.6a4.7 4.7 0 0 0-5.3 3.1A3.6 3.6 0 0 0 9 19H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm1 3v1.5h6.5V6H7Zm0 3.1v1.5h4V9.1H7Z"/><path d="M14 20a2.6 2.6 0 0 1-.9-5 3.6 3.6 0 0 1 7 .6 2.3 2.3 0 0 1-.5 4.4H14Z"/></g>',
+  table: '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M5 3.5h14a1.8 1.8 0 0 1 1.8 1.8v13.4a1.8 1.8 0 0 1-1.8 1.8H5a1.8 1.8 0 0 1-1.8-1.8V5.3A1.8 1.8 0 0 1 5 3.5Zm1.7 3v4.2h4.1V6.5H6.7Zm6.5 0v4.2h4.1V6.5h-4.1Zm-6.5 6.8v4.2h4.1v-4.2H6.7Zm6.5 0v4.2h4.1v-4.2h-4.1Z"/>',
+  camera: '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M5 5.1h9.7c1.3 0 2.2.9 2.2 2.2v2.1l3.5-2.1c.7-.4 1.5 0 1.5.8v7.8c0 .8-.8 1.2-1.5.8l-3.5-2.1v2.1c0 1.3-.9 2.2-2.2 2.2H5c-1.3 0-2.2-.9-2.2-2.2V7.3c0-1.3.9-2.2 2.2-2.2Zm1.4 4.4a1.4 1.4 0 1 0 2.8 0 1.4 1.4 0 0 0-2.8 0Z"/>',
+  contacts: '<g fill="currentColor" stroke="none"><circle cx="8.8" cy="7.1" r="3.4"/><path d="M2.8 17.9v-1.1a6 6 0 0 1 12 0v1.1c0 .7-.6 1.3-1.3 1.3H4.1c-.7 0-1.3-.6-1.3-1.3Z"/><rect x="16" y="8" width="5.3" height="1.8" rx=".9"/><rect x="16.8" y="12" width="4.5" height="1.8" rx=".9"/><rect x="17.6" y="16" width="3.7" height="1.8" rx=".9"/></g>',
+  appGrid: '<g stroke="none"><rect x="1" y="1" width="22" height="22" rx="6" fill="var(--dw-fs-rail-active)"/><circle cx="7.2" cy="7.2" r="2.7" fill="currentColor"/><path fill="#47b6bc" d="m13.3 7.5 4.3-3.9 2 2.1-4.2 4Z"/><path fill="#486be3" d="m7.2 13 1.3 2.6 3 .5-2.1 2.1.4 2.7-2.6-1.3-2.6 1.3.5-2.7L3 16.1l2.9-.5Z"/><rect x="14" y="13.8" width="5.7" height="5.7" rx="2" fill="#5d79e6"/></g>',
+  history: '<path d="M4 11a8 8 0 1 1 2 6m-2-6V6m0 5h5m3-4v5l3 2"/>',
+  contrast: '<circle cx="12" cy="12" r="8"/><path fill="currentColor" stroke="none" d="M12 4a8 8 0 0 1 0 16Z"/>',
+  original: '<path d="M14 4h6v6m0-6-9 9m6-2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h7"/>',
   face: '<circle cx="12" cy="12" r="8.8"/><path d="M8.2 13.7c1.7 2.5 5.9 2.5 7.6 0M9 9.3h.1m5.8 0h.1"/>',
   scissors: '<circle cx="5.2" cy="17.7" r="2.6"/><circle cx="18.8" cy="17.7" r="2.6"/><path d="M7.4 15.9 19 4M16.6 15.9 5 4"/>',
   picture: '<rect x="3.2" y="4.4" width="17.6" height="15.2" rx="2"/><circle cx="8.4" cy="9" r="1.2"/><path d="m4 16 4.6-4 3.1 3.1 3.9-4.1 4.4 4.1"/>',
@@ -5048,8 +5981,9 @@ const wecomWorkspaceGlyphs = {
   chatSearch: '<path d="M11.5 17.7H7l-3.2 2 .7-3.6C3.4 14.9 3 13.6 3 12c0-4.2 3.8-7.4 8.5-7.4 4.1 0 7.5 2.4 8.3 5.8M7.5 11h.1m3.2 0h.1"/><circle cx="16.8" cy="15.1" r="3.3"/><path d="m19.2 17.5 2.2 2.2"/>',
 };
 
-function createPristineWecom(doc, actions) {
+function createPristineChat(doc, actions) {
   const win = doc.defaultView;
+  const site = workspaceSite();
   const listeners = new win.AbortController();
   const listen = (node, event, callback) => node.addEventListener(event, callback, { signal: listeners.signal });
   const text = (value) => String(value ?? '');
@@ -5058,12 +5992,8 @@ function createPristineWecom(doc, actions) {
   })[character]);
   const secureURL = (value, sameSite = false) => {
     if (!value) return '';
-    try {
-      const url = new URL(value, 'https://www.douyin.com/');
-      return url.protocol === 'https:' && (!sameSite || url.origin === 'https://www.douyin.com') ? url.href : '';
-    } catch {
-      return '';
-    }
+    const url = workspaceSiteURL(value);
+    return url && (!sameSite || workspaceSite(url)) ? url.href : '';
   };
 
   let model = {};
@@ -5072,6 +6002,7 @@ function createPristineWecom(doc, actions) {
   let detailRows = new Map();
   let selectedListRow;
   let renderedListMode;
+  let renderedGroupAvatars;
   let chatMarkup = '';
   let detailMarkup = '';
   let mediaMarkup = '';
@@ -5095,7 +6026,7 @@ function createPristineWecom(doc, actions) {
   const uncertainSubmissions = new Set();
   const briefKey = 'douyin-content-workspace:wecom-channel-previews';
   const groupKey = 'douyin-content-workspace:wecom-group';
-  const groupNames = { curated: '精选群', recommend: '推荐群' };
+  const groupNames = site.groups;
   let selectedGroup = '';
   try { selectedGroup = win.sessionStorage.getItem(groupKey) || ''; } catch { /* tab storage is optional */ }
   let detailMode = '';
@@ -5165,37 +6096,64 @@ function createPristineWecom(doc, actions) {
   layoutStyle.textContent = WE_COM_LAYOUT_CSS;
   doc.head.append(layoutStyle);
   const rail = presentation.ensureRail();
+  const railHead = rail.querySelector('.wecom-rail-head');
   const railItems = rail.querySelector('.wecom-rail-items');
   const railBottom = rail.querySelector('.wecom-rail-bottom');
   const chatControl = railItems.querySelector('[data-rail-key="chat"]');
   const unreadBadge = chatControl.querySelector('.wecom-rail-badge');
   unreadBadge.style.removeProperty('display');
-  chatControl.querySelector('svg').replaceWith(drawIcon('messages'));
   const channelsControl = railButton('channels', '频道', 'hash');
   const railDecorations = [
     ['邮件', 'mail'], ['文档', 'docs'], ['日程', 'calendar'],
     ['待办', 'check'], ['会议', 'meeting'], ['更多', 'dots'],
   ].map(([label, icon]) => decoration(label, icon, 'wecom-rail-item'));
-  rail.setAttribute('aria-label', '抖音工作台导航');
+  const feishuRailDecorations = [
+    ['云文档', 'cloudDocs'], ['多维表格', 'table'], ['视频会议', 'camera'], ['通讯录', 'contacts'], ['更多', 'appGrid'],
+  ].map(([label, icon]) => decoration(label, icon, 'wecom-rail-item'));
+  rail.setAttribute('aria-label', `${site.label}工作台导航`);
   railItems.setAttribute('role', 'group');
   railItems.setAttribute('aria-label', '内容导航');
-  railItems.replaceChildren(chatControl, channelsControl, ...railDecorations);
   rail.querySelector('.wecom-rail-groups').remove();
-  railBottom.setAttribute('aria-hidden', 'true');
-  railBottom.replaceChildren(decoration('', 'workspace', 'wecom-rail-item'));
+  const switchView = railButton('appearance', '飞书式', 'workspace');
+  const historyControl = railButton('history', '浏览记录', 'history');
+  const contrastControl = railButton('contrast', '切换浅色或深色', 'contrast');
+  const nativeControl = railButton('native', `切换到${site.label}原版`, 'original');
+  let railTheme;
   doc.querySelector('.wecom-theme-menu')?.remove();
   const list = presentation.ensureListPanel();
   const panel = presentation.ensureChatPanel();
   const memberPanel = presentation.ensureMemberPanel();
   const listBody = list.querySelector('.wecom-list-body');
   const listFooter = doc.createElement('div');
-  const searchBox = list.querySelector('.wecom-list-search input');
+  const searchArea = list.querySelector('.wecom-list-search');
+  const searchBox = searchArea.querySelector('input');
+  const searchShortcut = doc.createElement('kbd');
+  searchShortcut.className = 'dw-feishu-search-key';
+  searchShortcut.textContent = /Mac|iPhone|iPad/i.test(win.navigator.platform) ? '⌘ K' : 'Ctrl K';
+  searchShortcut.setAttribute('aria-hidden', 'true');
+  searchShortcut.hidden = true;
+  searchBox.after(searchShortcut);
+  const listHeading = doc.createElement('h1');
+  listHeading.className = 'dw-feishu-list-heading';
+  listHeading.hidden = true;
+  list.prepend(listHeading);
+  const assistantPin = doubaoBadge('dw-feishu-pin');
+  listBody.before(assistantPin);
+  const assistantRail = doubaoBadge('wecom-rail-item dw-feishu-rail-assistant');
+  const wideNav = win.matchMedia('(min-width: 1080px)');
+  const feishuStyle = doc.createElement('style');
+  feishuStyle.id = 'douyin-feishu-layout';
+  feishuStyle.textContent = FEISHU_LAYOUT_CSS;
   const chatBody = panel.querySelector('.wecom-chat-body');
   const chatHeading = panel.querySelector('.wecom-chat-head-main');
   const chatTitle = panel.querySelector('.wecom-chat-title');
   const chatSubtitle = panel.querySelector('.wecom-chat-sub');
+  const chatAvatar = panel.querySelector('.wecom-chat-avatar');
   const memberButton = panel.querySelector('.wecom-chat-tools [title="users"]');
   const refresh = panel.querySelector('.wecom-chat-refresh');
+  const refreshText = doc.createElement('span');
+  refreshText.hidden = true;
+  refresh.append(refreshText);
   const commentsButton = doc.createElement('button');
   commentsButton.type = 'button';
   commentsButton.className = 'wecom-icon-btn wecom-comments-jump';
@@ -5259,7 +6217,7 @@ function createPristineWecom(doc, actions) {
     emojiTool, decoration('截图', 'scissors', 'wecom-composer-decoration', true),
     decoration('图片', 'picture', 'wecom-composer-decoration', true), linkTool,
     decoration('待办', 'checklist', 'wecom-composer-decoration', true),
-    composerTool('channels', '打开频道列表', 'tiles'), composerTool('search', '搜索抖音', 'chatSearch'),
+    composerTool('channels', '打开频道列表', 'tiles'), composerTool('search', `搜索${site.label}`, 'chatSearch'),
   ];
   const emojiPicker = doc.createElement('div');
   emojiPicker.id = 'douyin-wecom-emoji';
@@ -5280,16 +6238,20 @@ function createPristineWecom(doc, actions) {
   composer.title = '回车发送，Shift+回车换行';
 
   const brand = rail.querySelector('.me-chip');
-  brand.title = '抖音账号头像';
+  brand.title = `${site.label}账号头像`;
   brand.setAttribute('role', 'img');
-  brand.setAttribute('aria-label', '抖音账号头像');
-  rail.querySelector('.wecom-current-user-name').textContent = '抖音';
+  brand.setAttribute('aria-label', brand.title);
+  rail.querySelector('.wecom-current-user-name').textContent = site.label;
   const railAvatar = rail.querySelector('.wecom-rail-avatar');
   const accountImage = doc.createElement('img');
   accountImage.alt = '';
   accountImage.hidden = true;
   const avatarFallback = doc.createElement('span');
-  avatarFallback.textContent = '抖';
+  const avatarLetter = doc.createElement('span');
+  avatarLetter.textContent = site.label[0];
+  const profileIcon = drawIcon('profile');
+  profileIcon.classList.add('dw-feishu-profile-icon');
+  avatarFallback.append(avatarLetter, profileIcon);
   railAvatar.replaceChildren(avatarFallback, accountImage);
   listen(accountImage, 'error', () => {
     accountImage.hidden = true;
@@ -5339,6 +6301,70 @@ function createPristineWecom(doc, actions) {
     return button;
   }
 
+  function doubaoBadge(className) {
+    const badge = doc.createElement('div');
+    badge.className = className;
+    badge.hidden = true;
+    const avatar = drawIcon('assistant');
+    avatar.classList.add('dw-feishu-assistant-avatar');
+    const label = doc.createElement('span');
+    label.textContent = '豆包工作';
+    badge.append(avatar, label);
+    return badge;
+  }
+
+  function updateAppearance() {
+    const feishu = model.theme === 'feishu';
+    if (feishu && !feishuStyle.isConnected) doc.head.append(feishuStyle);
+    doc.documentElement.classList.toggle('dw-feishu', feishu);
+    listHeading.hidden = !feishu;
+    assistantRail.hidden = !feishu;
+    assistantPin.hidden = !feishu || listMode !== 'messages';
+    if (railTheme !== model.theme) {
+      railTheme = model.theme;
+      chatControl.querySelector('svg').replaceWith(drawIcon(feishu ? 'conversations' : 'messages'));
+      channelsControl.querySelector('svg').replaceWith(drawIcon(feishu ? 'channelPicker' : 'hash'));
+      if (feishu) {
+        railHead.append(channelsControl);
+        railItems.replaceChildren(chatControl, assistantRail, ...feishuRailDecorations);
+        railBottom.replaceChildren(switchView, historyControl, contrastControl, nativeControl);
+      } else {
+        railItems.replaceChildren(chatControl, channelsControl, ...railDecorations);
+        railBottom.replaceChildren(switchView);
+      }
+    }
+    const label = feishu ? '企微式' : '飞书式';
+    if (switchView.title !== `切换到${label}`) {
+      switchView.title = `切换到${label}`;
+      switchView.setAttribute('aria-label', switchView.title);
+      switchView.querySelector('span').textContent = label;
+    }
+    const searchHost = feishu && wideNav.matches ? rail : list;
+    searchShortcut.hidden = searchHost !== rail;
+    if (searchArea.parentElement === searchHost) return;
+    const focused = doc.activeElement === searchBox;
+    if (searchHost === rail) railItems.before(searchArea);
+    else listHeading.after(searchArea);
+    if (focused) searchBox.focus({ preventScroll: true });
+  }
+
+  function updateFeishuHeader() {
+    if (model.theme !== 'feishu') return;
+    listHeading.textContent = listMode === 'channels' ? '频道' : listMode === 'unread' ? '未读消息' : '消息';
+    const group = isGroup();
+    const item = detailItem && !group ? (model.active?.id === detailItem.id ? model.active : detailItem) : null;
+    const avatar = workAvatar(item);
+    const label = chatTitle.textContent.trim();
+    const avatarKey = JSON.stringify([avatar, label, Boolean(item), group]);
+    if (chatAvatar.dataset.avatarKey !== avatarKey) {
+      chatAvatar.dataset.avatarKey = avatarKey;
+      const contents = avatar ? `<img src="${escape(avatar)}" alt="">` : item ? escape(Array.from(item.author || label)[0]) : '';
+      chatAvatar.innerHTML = contents;
+      chatAvatar.classList.toggle('dw-feishu-group-avatar', group);
+      if (!item && label) chatAvatar.append(drawIcon(group ? 'group' : 'messages'));
+    }
+  }
+
   function syncRailNavigation() {
     const unread = (model.channels || []).reduce((total, channel) => total + (Number(channel.unread) || 0), 0);
     unreadBadge.textContent = unread > 99 ? '99+' : unread || '';
@@ -5348,6 +6374,7 @@ function createPristineWecom(doc, actions) {
     for (const [control, active] of [
       [chatControl, listMode === 'messages' && !history],
       [channelsControl, listMode === 'channels'],
+      [historyControl, history],
     ]) {
       control.classList.toggle('active', active);
       control.setAttribute('aria-pressed', String(active));
@@ -5413,11 +6440,17 @@ function createPristineWecom(doc, actions) {
     }) : [];
     if (listMode === 'messages' && !model.demoMessages) {
       const items = model.items?.length ? model.items : model.active ? [model.active] : [];
-      return groups.concat(items.map((item) => ({
-        item, title: item.author || '作者名未显示', preview: item.title, time: item.time,
-        avatar: workAvatar(item), href: item.url,
-        selected: !isGroup() && item.id === detailItem?.id,
-      })));
+      return groups.concat(items.map((item) => {
+        const active = site.id === 'zhihu' && model.active?.id === item.id ? model.active : null;
+        const author = active?.author || item.author;
+        const titleFirst = site.id === 'zhihu' && !author;
+        return {
+          item, title: author || (titleFirst ? item.title : '作者名未显示'),
+          preview: titleFirst ? item.summary : item.title, time: item.time,
+          avatar: secureURL(active?.avatar) || workAvatar(item), href: item.url,
+          selected: !isGroup() && item.id === detailItem?.id,
+        };
+      }));
     }
 
     return groups.concat(channels.filter((channel) => listMode === 'channels' ||
@@ -5436,7 +6469,8 @@ function createPristineWecom(doc, actions) {
   function renderList() {
     const rows = buildListRows();
     const modeChanged = renderedListMode !== listMode;
-    const contentsChanged = modeChanged || listRows.length !== rows.length || rows.some((entry, index) => {
+    const useGroupAvatars = model.theme === 'feishu';
+    const contentsChanged = modeChanged || useGroupAvatars !== renderedGroupAvatars || listRows.length !== rows.length || rows.some((entry, index) => {
       const previous = listRows[index];
       return entry.item?.id !== previous.item?.id || entry.channel?.id !== previous.channel?.id ||
         entry.group !== previous.group || entry.title !== previous.title || entry.preview !== previous.preview ||
@@ -5445,6 +6479,7 @@ function createPristineWecom(doc, actions) {
     });
     listRows = rows;
     renderedListMode = listMode;
+    renderedGroupAvatars = useGroupAvatars;
 
     if (contentsChanged) {
       const scroll = modeChanged ? 0 : listBody.scrollTop;
@@ -5463,7 +6498,14 @@ function createPristineWecom(doc, actions) {
         row.querySelector('.wecom-conv-time').title = entry.time || '';
         if (entry.item) row.dataset.douyinMidItem = entry.item.id;
         else row.dataset.channelId = entry.channel.id;
-        if (entry.group) row.dataset.douyinGroup = entry.channel.id;
+        if (entry.group) {
+          row.dataset.douyinGroup = entry.channel.id;
+          if (useGroupAvatars) {
+            const avatar = row.querySelector('.wecom-conv-avatar');
+            avatar.classList.add('dw-feishu-group-avatar');
+            avatar.replaceChildren(drawIcon('group'));
+          }
+        }
       }
       listBody.scrollTop = scroll;
     }
@@ -5583,7 +6625,7 @@ function createPristineWecom(doc, actions) {
     }
     postRows = new Map(rows.map((row) => [row.number, row]));
     const footer = model.nativeGate ? `<p>${escape(model.nativeGate.message)} ${detailAction('login', '登录')}</p>` :
-      feedPagination();
+      rows.length ? feedPagination() : `<div class="wecom-chat-empty" role="status">${model.loading ? '正在加载会话…' : '暂无可显示的内容'}</div>`;
     const markup = rows.map((row) => presentation.bubbleHtml(row.post, '')).join('') + footer;
     if (markup !== chatMarkup) {
       const scroll = restoreConversationScroll ? conversationScroll : chatBody.scrollTop;
@@ -5702,7 +6744,8 @@ function createPristineWecom(doc, actions) {
   }
 
   function renderDetail() {
-    const group = isGroup();
+    const reading = ['answer', 'article', 'question'].includes(detailItem.kind);
+    const group = isGroup() && !reading;
     mountDetail(group);
     let movedRow;
     if (group) {
@@ -5720,7 +6763,7 @@ function createPristineWecom(doc, actions) {
     const active = model.active?.id === detailItem.id;
     const cornerStyle = 'display:block;width:100%;height:auto;border-radius:8px';
     const cover = secureURL(detailItem.cover ?? detailItem.coverUrl);
-    const author = (active && model.active.author) || detailItem.author || '抖音';
+    const author = (active && model.active.author) || detailItem.author || site.label;
     const avatar = (active && secureURL(model.active.avatar)) || workAvatar(detailItem);
     const authorMarkup = avatar
       ? `<img src="${escape(avatar)}" alt="">`
@@ -5730,7 +6773,13 @@ function createPristineWecom(doc, actions) {
       bylineMarkup = authorMarkup;
     }
     detailName.textContent = author;
-    const media = getVideoItem()
+    const wasReading = detailWork.hasAttribute('data-douyin-reading');
+    if (reading !== wasReading) {
+      detailWork.toggleAttribute('data-douyin-reading', reading);
+      if (reading) detailMedia.before(detailName);
+      else detailMedia.after(detailName);
+    }
+    const media = reading ? renderReading(active ? model.active : detailItem) : getVideoItem()
       ? '<div data-douyin-media style="position:relative;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:#101318"></div>'
       : active && model.previewReady && model.mediaKind === 'image'
         ? `<canvas data-douyin-media width="320" height="180" aria-hidden="true" style="${cornerStyle}"></canvas>`
@@ -5751,8 +6800,8 @@ function createPristineWecom(doc, actions) {
       groupHeading.textContent = branch ? '楼中楼' : commentsButton.textContent;
       groupVideoTitle.textContent = detailItem.title || '视频评论';
     } else {
-      chatTitle.textContent = detailItem.title || '视频详情';
-      chatSubtitle.textContent = branch ? '楼中楼回复' : '视频详情';
+      chatTitle.textContent = detailItem.title || (reading ? '内容详情' : '视频详情');
+      chatSubtitle.textContent = branch ? '楼中楼回复' : reading ? '文章与回答' : '视频详情';
     }
 
     const rows = [];
@@ -5762,9 +6811,9 @@ function createPristineWecom(doc, actions) {
     const back = branch ? detailAction('all-comments', '返回全部评论') : '';
     const title = branch || group ? '' : '<div>评论</div>';
     const login = active && (model.previewError || (model.canLogin && !model.canCompose))
-      ? detailAction('login', '登录抖音') : '';
+      ? detailAction('login', `登录${site.label}`) : '';
     const original = active && model.canOpenOriginalComments && !model.commentsOpen
-      ? detailAction('original-comments', '在抖音查看评论') : '';
+      ? detailAction('original-comments', `在${site.label}查看评论`) : '';
     const more = !branch && active && model.commentsOpen && model.canLoadMoreComments
       ? detailAction('more-comments', '加载更多评论') : '';
     const emptyText = !active || model.commentsState === 'closed' || model.commentsState === 'loading' ? '正在加载评论…' :
@@ -5782,6 +6831,16 @@ function createPristineWecom(doc, actions) {
         decorateMessage(node, row);
       }
     }
+  }
+
+  function renderReading(item) {
+    const body = item.bodyHtml || (item.summary ? `<p>${escape(item.summary)}</p>` : '');
+    const expand = item.canExpandContent ? detailAction('expand-content', '展开全文') : '';
+    const other = (item.otherAnswers || []).map((answer) => {
+      const href = secureURL(answer.url, true);
+      return href ? `<li><a href="${escape(href)}" target="_top">${escape(answer.author || '知乎回答')}</a></li>` : '';
+    }).join('');
+    return `<article class="wecom-reading-body">${body}${expand}${other ? `<h3>其他回答</h3><ul>${other}</ul>` : ''}</article>`;
   }
 
   function canSend() {
@@ -5811,8 +6870,11 @@ function createPristineWecom(doc, actions) {
     replyBox.hidden = !replyTarget;
     replyBox.querySelector('span').textContent = replyTarget ? `回复 ${replyTarget.author || '评论'}` : '';
     composer.disabled = !canCompose();
+    composer.placeholder = model.theme === 'feishu'
+      ? model.demoMessages ? '发送消息…' : detailItem ? '写评论…' : '打开一条内容后参与讨论'
+      : '';
     send.disabled = !canSend();
-    send.hidden = !composer.value.trim();
+    send.hidden = model.theme !== 'feishu' && !composer.value.trim();
     emojiTool.disabled = composer.disabled;
     linkTool.disabled = composer.disabled || !secureURL(detailItem?.url, true);
     if (composer.disabled) toggleEmoji(false);
@@ -5836,7 +6898,7 @@ function createPristineWecom(doc, actions) {
     const scope = composeScope;
     const key = submissionKey();
     sending = true;
-    status.textContent = '正在等待抖音确认…';
+    status.textContent = `正在等待${site.label}确认…`;
     syncDraft();
     try {
       const result = await actions.send?.(value, replyTarget);
@@ -5876,6 +6938,7 @@ function createPristineWecom(doc, actions) {
 
   function openVideo(item) {
     if (!item) return;
+    channelVisible = true;
     if (detailItem?.id !== item.id) {
       selectVideo(item);
       activeDetailId = '';
@@ -5908,8 +6971,17 @@ function createPristineWecom(doc, actions) {
     doc.documentElement.classList.toggle('wecom-dark', darkMode());
     doc.body.classList.toggle('wecom-dark', darkMode());
     doc.documentElement.classList.toggle('wecom-topic-open', channelVisible);
+    updateAppearance();
     syncRailNavigation();
     renderList();
+    const refreshRecommendations = model.canRefreshFeed && !detailItem;
+    refresh.toggleAttribute('data-douyin-refresh-feed', Boolean(refreshRecommendations));
+    refreshText.hidden = !refreshRecommendations;
+    refresh.disabled = Boolean(refreshRecommendations && model.feedRefreshState === 'loading');
+    refreshText.textContent = refresh.disabled ? '正在换…' : '换一换';
+    refresh.title = refreshRecommendations
+      ? model.feedRefreshState === 'retry' ? '暂未刷出新推荐，点击重试' : refreshText.textContent
+      : '刷新本话题';
     const confirmed = model.confirmedReplies?.find((reply) =>
       reply.videoId === composeScope && uncertainSubmissions.has(reply.key));
     if (confirmed) {
@@ -5926,6 +6998,7 @@ function createPristineWecom(doc, actions) {
     if (showPosted && postedReply.threadId) replyBranch = postedReply.threadId;
     if (detailItem) renderDetail();
     else renderChat(selectedChannel);
+    updateFeishuHeader();
     if (showPosted) {
       [...detailComments.querySelectorAll('[data-comment-id]')]
         .find((node) => node.dataset.commentId === postedReply.commentId)?.scrollIntoView({ block: 'nearest' });
@@ -5949,8 +7022,8 @@ function createPristineWecom(doc, actions) {
     if (!detailItem) return null;
     if (model.active?.id === detailItem.id && (model.previewError || model.mediaKind === 'image')) return null;
     const url = secureURL(detailItem.url, true);
-    return detailItem.kind === 'video' && /^\d+$/.test(detailItem.id) && url &&
-      new URL(url).pathname.replace(/\/$/, '') === `/video/${detailItem.id}` ? detailItem : null;
+    return detailItem.kind === 'video' && url && new URL(url).origin === location.origin &&
+      workspaceContent(url)?.id === detailItem.id ? detailItem : null;
   }
 
   function loadMoreNearEnd(scroller) {
@@ -6095,6 +7168,7 @@ function createPristineWecom(doc, actions) {
         }
         break;
       case 'more-comments': actions.moreComments?.(); break;
+      case 'expand-content': actions.expandContent?.(); break;
       case 'retry-comments': actions.openComments?.(true); break;
       case 'original-comments': actions.originalComments?.(); break;
       case 'login': actions.login?.(); break;
@@ -6153,7 +7227,12 @@ function createPristineWecom(doc, actions) {
     } else detailComments.scrollIntoView({ block: 'start' });
   });
   listen(refresh, 'click', () => {
-    if (model.active) actions.openComments?.();
+    if (model.canRefreshFeed && !detailItem) {
+      actions.refreshFeed?.();
+      lastPagination = Date.now();
+      listBody.scrollTop = 0;
+      chatBody.scrollTop = 0;
+    } else if (model.active) actions.openComments?.();
     else actions.more?.();
   });
   listen(memberButton, 'click', () => {
@@ -6162,7 +7241,7 @@ function createPristineWecom(doc, actions) {
     actions.mediaRect?.();
   });
   function focusSearch() {
-    showRailList('messages');
+    if (listMode !== 'messages' || searchArea.parentElement !== rail) showRailList('messages');
     searchBox.focus();
   }
 
@@ -6175,8 +7254,21 @@ function createPristineWecom(doc, actions) {
     actions.channel?.(channel);
   });
   listen(channelsControl, 'click', () => showRailList('channels'));
+  listen(switchView, 'click', () => actions.theme?.(model.theme === 'feishu' ? 'wecom' : 'feishu'));
+  listen(historyControl, 'click', () => {
+    const channel = (model.channels || []).find(({ kind }) => kind === 'history');
+    if (!channel || model.selectedChannel === channel.id) return;
+    previousContentChannel = model.selectedChannel;
+    chooseGroup('');
+    listMode = 'messages';
+    channelVisible = true;
+    actions.channel?.(channel);
+  });
+  listen(contrastControl, 'click', () => actions.colorMode?.(darkMode() ? 'light' : 'dark'));
+  listen(nativeControl, 'click', () => actions.theme?.('native'));
+  listen(wideNav, 'change', updateAppearance);
   // Preserve the upstream list button and its dimensions, but take search through Douyin.
-  listen(list.querySelector('.wecom-list-add'), 'click', () => searchBox.focus());
+  listen(searchArea.querySelector('.wecom-list-add'), 'click', () => searchBox.focus());
 
   return {
     update, getMediaElement, getVideoItem,
@@ -6225,7 +7317,37 @@ const INLINE_DOUYIN_CSS = `
 
 const INLINE_LOADING_TIMEOUT = 12000;
 
-function createInlineDouyinMedia(onChange) {
+const INLINE_BILIBILI_CSS = `
+  html[data-dw-inline-page],
+  html[data-dw-inline-page] > body[data-dw-inline-path] { overflow: hidden !important; }
+  /* Keep the site's player anchor visible when its document scrolls to load comments. */
+  html[data-dw-inline-page] #playerWrap[data-dw-inline-path] {
+    position: fixed !important; inset: 0 !important;
+    width: 100% !important; height: 100% !important;
+    min-width: 0 !important; max-width: none !important; margin: 0 !important;
+  }
+  html[data-dw-inline-page] [data-dw-native-comments] { visibility: visible !important; }
+  html[data-dw-inline-page] [data-dw-inline-player] :is(.bpx-player-container, .bpx-player-primary-area, .bpx-player-video-area, .bpx-player-video-perch, .bpx-player-video-wrap) {
+    width: 100% !important; height: 100% !important; min-width: 0 !important; min-height: 0 !important;
+    max-width: none !important; max-height: none !important; margin: 0 !important;
+  }
+  html[data-dw-inline-page] [data-dw-inline-player] .bpx-player-container[data-screen="mini"] {
+    position: absolute !important; inset: 0 !important; transform: none !important;
+    border-radius: 0 !important; box-shadow: none !important;
+  }
+  html[data-dw-inline-page] [data-dw-inline-player] .bpx-player-container[data-screen="mini"] .bpx-player-control-wrap {
+    display: block !important; position: absolute !important; inset: auto 0 0 !important;
+  }
+  html[data-dw-inline-page] [data-dw-inline-player] .bpx-player-container[data-screen="mini"]:is(:hover, :focus-within) .bpx-player-control-bottom {
+    transform: none !important; opacity: 1 !important; visibility: visible !important; pointer-events: auto !important;
+  }
+  html[data-dw-inline-page] [data-dw-inline-player] :is(video, bwp-video) { object-fit: contain !important; }
+  html[data-dw-inline-page] [data-dw-inline-player] :is(.bpx-player-sending-area, .bpx-player-top-wrap, .bpx-player-extra-area, .bpx-player-mini-warp) {
+    display: none !important;
+  }
+`;
+
+function createInlineWorkspaceMedia(onChange) {
   let mounted;
   let saved;
 
@@ -6278,6 +7400,7 @@ function createInlineDouyinMedia(onChange) {
     entry.status.style.display = 'grid';
     entry.message.textContent = '播放器暂未就绪';
     entry.retry.hidden = false;
+    if (entry.original) entry.original.hidden = false;
   }
 
   function load(entry) {
@@ -6291,6 +7414,7 @@ function createInlineDouyinMedia(onChange) {
     entry.unavailable = false;
     entry.message.textContent = '正在加载抖音播放器…';
     entry.retry.hidden = true;
+    if (entry.original) entry.original.hidden = true;
     entry.status.style.display = 'grid';
     clearTimeout(entry.loadingTimer);
     clearTimeout(entry.documentTimer);
@@ -6307,8 +7431,9 @@ function createInlineDouyinMedia(onChange) {
   }
 
   function connectDocument(entry, doc) {
-    if (mounted !== entry || doc === entry.previousDocument || !doc?.head || !doc.body ||
-        doc.location?.pathname.replace(/\/$/, '') !== `/video/${entry.id}`) return false;
+    if (mounted !== entry || doc === entry.previousDocument || !doc?.head || !doc.body) return false;
+    const work = workspaceContent(doc.location?.href);
+    if (work?.id !== entry.id || doc.location.origin !== location.origin) return false;
     clearTimeout(entry.documentTimer);
     if (entry.document === doc) return true;
     entry.previousDocument = undefined;
@@ -6321,7 +7446,10 @@ function createInlineDouyinMedia(onChange) {
   function prepareDocument(entry, doc) {
     entry.stopDocument?.();
     const style = doc.createElement('style');
-    style.textContent = INLINE_DOUYIN_CSS;
+    const bili = entry.site.id === 'bilibili';
+    const nativePlayerSelector = bili ? '#bilibili-player,#bofqi,.bpx-player-container' :
+      '.basePlayerContainer, .xgplayer, .douyin-player, [data-e2e="player-container"]';
+    style.textContent = INLINE_DOUYIN_CSS + (bili ? INLINE_BILIBILI_CSS : '');
     let path = [];
     let player;
     let fullscreenButton;
@@ -6331,7 +7459,8 @@ function createInlineDouyinMedia(onChange) {
 
     function syncFullscreenButton() {
       if (!player || player.matches('video')) return;
-      const native = player.querySelector('.xgplayer-fullscreen, xg-fullscreen, [data-e2e="video-player-fullscreen"], button[aria-label="全屏"]:not([data-dw-inline-fullscreen-button])');
+      const native = player.querySelector(bili ? '.bpx-player-ctrl-full,.bilibili-player-video-btn-fullscreen' :
+        '.xgplayer-fullscreen, xg-fullscreen, [data-e2e="video-player-fullscreen"], button[aria-label="全屏"]:not([data-dw-inline-fullscreen-button])');
       const area = player.getBoundingClientRect();
       const bounds = native?.getBoundingClientRect();
       const x = bounds && bounds.left + bounds.width / 2;
@@ -6377,8 +7506,8 @@ function createInlineDouyinMedia(onChange) {
         `.sliderVideo.video_${entry.id}, [data-e2e="video-detail"][data-aweme-id="${entry.id}"]`,
       ) : null;
       const active = item || doc.querySelector('[data-e2e="feed-active-video"], .swiper-slide-active');
-      const scope = active || doc;
-      const candidates = [...scope.querySelectorAll(active ? 'video' :
+      const scope = (bili && doc.querySelector(nativePlayerSelector)) || active || doc;
+      const candidates = [...scope.querySelectorAll(active || bili ? 'video' :
         '.basePlayerContainer video, .xgplayer video, .douyin-player video, [data-e2e="player-container"] video, video[controls]')].filter((video) => {
         const owner = video.closest('[data-aweme-id], [data-video-id], .sliderVideo');
         const ownerId = owner?.dataset.awemeId || owner?.dataset.videoId ||
@@ -6393,7 +7522,8 @@ function createInlineDouyinMedia(onChange) {
         fail(entry);
         return;
       }
-      const current = video.closest('.basePlayerContainer, .xgplayer, .douyin-player, [data-e2e="player-container"]') || video;
+      const current = (bili && doc.querySelector('#bilibili-player,#bofqi')) ||
+        video.closest(nativePlayerSelector) || video;
       if (current !== player) {
         for (const node of path) node.removeAttribute('data-dw-inline-path');
         player?.removeAttribute('data-dw-inline-player');
@@ -6431,7 +7561,8 @@ function createInlineDouyinMedia(onChange) {
     }
 
     const observer = new MutationObserver(schedule);
-    observer.observe(doc, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-e2e', 'src', 'class', 'hidden'] });
+    const layoutAttributes = bili ? ['data-e2e', 'src', 'class', 'hidden', 'data-screen'] : ['data-e2e', 'src', 'class', 'hidden'];
+    observer.observe(doc, { childList: true, subtree: true, attributes: true, attributeFilter: layoutAttributes });
     listen(doc.defaultView, 'resize', schedule);
     listen(doc, 'fullscreenchange', schedule);
     listen(doc, 'loadeddata', schedule, { capture: true });
@@ -6469,11 +7600,12 @@ function createInlineDouyinMedia(onChange) {
     }
     unmount();
     const url = new URL(item.url, location.origin);
-    if (url.origin !== location.origin || !/^\/video\/\d+\/?$/.test(url.pathname)) return true;
+    const site = workspaceSite(url);
+    if (!site || url.origin !== location.origin || workspaceContent(url.href)?.id !== item.id) return true;
     const doc = slot.ownerDocument;
     const frame = doc.createElement('iframe');
     frame.dataset.dwInlineDouyin = item.id;
-    frame.title = '抖音原生播放器';
+    frame.title = `${site.label}原生播放器`;
     frame.allow = 'autoplay; fullscreen';
     frame.allowFullscreen = true;
     frame.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0';
@@ -6485,8 +7617,16 @@ function createInlineDouyinMedia(onChange) {
     retry.type = 'button';
     retry.textContent = '重试播放';
     status.append(message, retry);
+    let original;
+    if (site.id === 'bilibili') {
+      original = doc.createElement('a');
+      original.href = url.href;
+      original.target = '_top';
+      original.textContent = '打开 B 站原页';
+      status.append(original);
+    }
     const playback = saved?.id === item.id ? (saved.source === background && background ? snapshot(background) : saved.playback) : undefined;
-    const entry = { id: item.id, url: url.href, slot, frame, status, message, retry, abort: new AbortController(), restore: playback };
+    const entry = { id: item.id, site, url: url.href, slot, frame, status, message, retry, original, abort: new AbortController(), restore: playback };
     entry.pauseBackground = (event) => {
       entry.backgroundWasPlaying = true;
       event.currentTarget.pause();
@@ -6515,7 +7655,7 @@ function createInlineDouyinMedia(onChange) {
     }
     if (!mounted.document?.defaultView) return null;
     if (!mounted.comments) {
-      mounted.comments = createDouyinAdapter(onChange, mounted.document.defaultView);
+      mounted.comments = createWorkspaceAdapter(mounted.site, onChange, mounted.document.defaultView);
       mounted.comments.start();
     }
     return mounted.comments;
@@ -6534,7 +7674,7 @@ function createPristineWorkspaceView(actions) {
   let mediaFrame = 0;
   let observedMedia;
   const observer = new ResizeObserver(schedulePosition);
-  const inlineMedia = createInlineDouyinMedia(actions.mediaChanged);
+  const inlineMedia = createInlineWorkspaceMedia(actions.mediaChanged);
 
   function schedulePosition() {
     if (mediaFrame) return;
@@ -6550,8 +7690,6 @@ function createPristineWorkspaceView(actions) {
 
   function openSurface() {
     const frame = document.createElement('iframe');
-    frame.dataset.dwSourceView = 'wecom';
-    frame.title = '企微式会话视图';
     frame.allow = 'autoplay; fullscreen';
     frame.allowFullscreen = true;
     frame.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:auto';
@@ -6562,7 +7700,7 @@ function createPristineWorkspaceView(actions) {
       doc.open();
       doc.write('<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"></head><body></body></html>');
       doc.close();
-      view = createPristineWecom(doc, actions);
+      view = createPristineChat(doc, actions);
     } catch (error) {
       frame.remove();
       throw error;
@@ -6572,12 +7710,16 @@ function createPristineWorkspaceView(actions) {
     doc.addEventListener('click', schedulePosition, { passive: true });
     doc.addEventListener('transitionend', schedulePosition);
     doc.addEventListener('keydown', (event) => {
-    }, { capture: true });
-    doc.addEventListener('keydown', (event) => {
+      if (model?.theme === 'feishu' && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey &&
+          !event.repeat && !event.isComposing && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        view.focusSearch();
+        return;
+      }
       if (!event.altKey || !event.shiftKey || event.repeat || event.isComposing) return;
       const target = event.target;
       if (target?.closest?.('input,textarea,[contenteditable]')) return;
-      const mode = { KeyW: 'native', Digit1: 'wecom' }[event.code];
+      const mode = { KeyW: 'native', Digit1: 'wecom', Digit2: 'feishu' }[event.code];
       if (!mode) return;
       event.preventDefault();
       actions.theme(mode);
@@ -6598,6 +7740,10 @@ function createPristineWorkspaceView(actions) {
     setVisible(true);
     if (host.dataset.theme !== model.theme) host.dataset.theme = model.theme;
     surface ||= openSurface();
+    if (surface.frame.dataset.dwSourceView !== model.theme) {
+      surface.frame.dataset.dwSourceView = model.theme;
+      surface.frame.title = `${WORKSPACE_THEME_LABELS[model.theme]}会话视图`;
+    }
     surface.view.update(model);
 
     const media = surface.view.getMediaElement();
@@ -6718,14 +7864,62 @@ function createPristineWorkspaceView(actions) {
   };
 }
 
-function startDouyinWorkspace() {
-  if (location.hostname !== 'www.douyin.com' || window.top !== window.self) return;
+const WORKSPACE_SETTING_PREFIX = 'douyin-content-workspace.v1.';
 
-  const themeLabels = WORKSPACE_THEME_LABELS;
+function readWorkspaceSetting(key, fallback) {
+  try {
+    if (typeof GM_getValue === 'function') return GM_getValue(WORKSPACE_SETTING_PREFIX + key, fallback);
+    const value = localStorage.getItem(WORKSPACE_SETTING_PREFIX + key);
+    return value === null ? fallback : JSON.parse(value);
+  } catch {
+    return fallback;
+  }
+}
+
+function holdWorkspaceStartup() {
+  if (!USE_PRISTINE_VIEWS || window.top !== window.self) return;
+  const site = workspaceSite()?.id;
+  const supported = site === 'douyin' ? douyinRoute(new URL(location.href)).kind !== 'other'
+    : site === 'bilibili' ? bilibiliRoute(location).kind !== 'other'
+    : site === 'zhihu' && (workspaceContent(location.href) ||
+      (location.hostname === 'www.zhihu.com' && /^\/(?:hot\/?|search\/?)?$/.test(location.pathname)));
+  if (!supported || readWorkspaceSetting('theme', 'wecom') === 'native') return;
+
+  let root;
+  let opacity;
+  let priority;
+  const observer = new MutationObserver(attach);
+  const timeout = setTimeout(reveal, 12000);
+  function attach() {
+    root = document.documentElement;
+    if (!root) return;
+    opacity = root.style.getPropertyValue('opacity');
+    priority = root.style.getPropertyPriority('opacity');
+    root.style.setProperty('opacity', '0', 'important');
+    observer.disconnect();
+  }
+  function reveal() {
+    clearTimeout(timeout);
+    observer.disconnect();
+    if (root?.style.getPropertyValue('opacity') === '0' && root.style.getPropertyPriority('opacity') === 'important') {
+      root.style.setProperty('opacity', opacity, priority);
+    }
+  }
+  if (document.documentElement) attach();
+  else observer.observe(document, { childList: true });
+  return reveal;
+}
+
+function startDouyinWorkspace() {
+  const site = workspaceSite();
+  if (!site || window.top !== window.self || (!USE_PRISTINE_VIEWS && site.id !== 'douyin')) return;
+  const siteChannels = USE_PRISTINE_VIEWS ? WORKSPACE_SITES.filter(({ id }) => id !== site.id)
+    .map(({ id, label, home }) => ({ id: `site:${id}`, kind: 'site', label, href: home })) : [];
+
+  const themeLabels = site.id === 'douyin' ? WORKSPACE_THEME_LABELS : { ...WORKSPACE_THEME_LABELS, native: `${site.label}原版` };
   const themes = new Set(Object.keys(themeLabels));
   const colorModes = new Set(['system', 'light', 'dark']);
   const root = document.documentElement;
-  const settingPrefix = 'douyin-content-workspace.v1.';
   const recentChannel = { id: 'local:recent', kind: 'history', label: '浏览记录', preview: '回看最近打开的内容' };
   const demos = [
     {
@@ -6745,35 +7939,25 @@ function startDouyinWorkspace() {
     },
   ];
 
-  function readSetting(key, fallback) {
-    try {
-      if (typeof GM_getValue === 'function') return GM_getValue(settingPrefix + key, fallback);
-      const value = localStorage.getItem(settingPrefix + key);
-      return value === null ? fallback : JSON.parse(value);
-    } catch {
-      return fallback;
-    }
-  }
-
   function writeSetting(key, value) {
     try {
-      if (typeof GM_setValue === 'function') GM_setValue(settingPrefix + key, value);
-      else localStorage.setItem(settingPrefix + key, JSON.stringify(value));
+      if (typeof GM_setValue === 'function') GM_setValue(WORKSPACE_SETTING_PREFIX + key, value);
+      else localStorage.setItem(WORKSPACE_SETTING_PREFIX + key, JSON.stringify(value));
     } catch {
       // The current tab can still use preferences when persistent storage is unavailable.
     }
   }
 
   function readArray(key) {
-    const value = readSetting(key, []);
+    const value = readWorkspaceSetting(key, []);
     return Array.isArray(value) ? value : [];
   }
 
-  const savedTheme = readSetting('theme', 'wecom');
-  const savedColorMode = readSetting('color', 'system');
+  const savedTheme = readWorkspaceSetting('theme', 'wecom');
+  const savedColorMode = readWorkspaceSetting('color', 'system');
   let theme = themes.has(savedTheme) ? savedTheme : 'wecom';
   let colorMode = colorModes.has(savedColorMode) ? savedColorMode : 'system';
-  const savedOfficeTheme = readSetting('officeTheme', 'wecom');
+  const savedOfficeTheme = readWorkspaceSetting('officeTheme', 'wecom');
   let lastOfficeTheme = theme !== 'native' ? theme : savedOfficeTheme;
   if (!themes.has(lastOfficeTheme) || lastOfficeTheme === 'native') lastOfficeTheme = 'wecom';
   if (theme !== savedTheme) writeSetting('theme', theme);
@@ -6805,22 +7989,19 @@ function startDouyinWorkspace() {
   let commentFallbackTimer;
   let adapterRunning = false;
   let failed = false;
-  let recent = readArray('recent').filter((item) => item && item.id && workUrl(item.url));
+  const recentKey = site.id === 'douyin' ? 'recent' : `recent:${site.id}`;
+  let recent = readArray(recentKey).filter((item) => item && item.id && workUrl(item.url));
   const readDemos = new Set(readArray('readDemos'));
-  const storedDemoReplies = readSetting('demoReplies', {});
+  const storedDemoReplies = readWorkspaceSetting('demoReplies', {});
   const demoReplies = storedDemoReplies && typeof storedDemoReplies === 'object' ? storedDemoReplies : {};
 
-  const adapter = createDouyinAdapter(scheduleRender);
+  const adapter = createWorkspaceAdapter(site, scheduleRender);
   const readAdapter = USE_PRISTINE_VIEWS ? adapter.getSnapshot : adapter.read;
 
   function workUrl(candidate) {
     if (!candidate || typeof candidate !== 'string') return '';
-    try {
-      const url = new URL(candidate, location.origin);
-      return url.origin === location.origin ? url.href : '';
-    } catch {
-      return '';
-    }
+    const url = workspaceSiteURL(candidate, location.origin);
+    return url && site.hosts.includes(url.hostname) ? url.href : '';
   }
 
   function remember(item) {
@@ -6829,10 +8010,12 @@ function startDouyinWorkspace() {
     const previous = recent.find((entry) => entry.id === item.id);
     const time = item.time || previous?.time || '';
     const avatar = item.avatar || previous?.avatar || '';
-    if (recent[0] === previous && previous?.title === item.title && (previous.time || '') === time && (previous.avatar || '') === avatar) return;
-    const { id, title, author, cover, duration, kind } = item;
+    const author = item.author || previous?.author || '';
+    if (recent[0] === previous && previous?.title === item.title && (previous.time || '') === time &&
+        (previous.avatar || '') === avatar && (previous.author || '') === author) return;
+    const { id, title, cover, duration, kind } = item;
     recent = [{ id, title, author, avatar, cover, duration, kind, time, url }, ...recent.filter((entry) => entry.id !== id)].slice(0, 80);
-    writeSetting('recent', recent);
+    writeSetting(recentKey, recent);
   }
 
   function notify(message) {
@@ -6884,7 +8067,7 @@ function startDouyinWorkspace() {
   }
 
   function setCompactPlayer(player) {
-    const compact = USE_PRISTINE_VIEWS && theme === 'wecom' &&
+    const compact = usesMessageCards() &&
       lastModel.mediaKind !== 'image' && (player.matches('video') || Boolean(player.querySelector('video')));
     if (!compact) {
       clearCompactPlayer();
@@ -7049,7 +8232,7 @@ function startDouyinWorkspace() {
   }
 
   function usesMessageCards() {
-    return USE_PRISTINE_VIEWS && theme === 'wecom';
+    return USE_PRISTINE_VIEWS && theme !== 'native';
   }
 
   function getMarkedVideo() {
@@ -7105,10 +8288,12 @@ function startDouyinWorkspace() {
   function originalComments() {
     const target = workUrl(lastModel?.active?.url || adapter.commentPage?.());
     if (!target) return notify('暂时找不到这条内容的原站详情。');
-    if (new URL(target).pathname === location.pathname && !location.search) {
+    if (new URL(target).origin === location.origin && new URL(target).pathname === location.pathname && (site.id !== 'douyin' || !location.search)) {
       temporaryNative = true;
       showNative(true, '返回内容工作台');
-      document.querySelector('[data-e2e="comment-list"], #comment-input-container')?.scrollIntoView({ block: 'start' });
+      if (site.id === 'douyin') {
+        document.querySelector('[data-e2e="comment-list"], #comment-input-container')?.scrollIntoView({ block: 'start' });
+      } else adapter.revealComments?.();
       return;
     }
     location.assign(target);
@@ -7140,7 +8325,7 @@ function startDouyinWorkspace() {
     }
     const url = workUrl(item.url);
     const inPlace = USE_PRISTINE_VIEWS && item.kind === 'video' && url &&
-      new URL(url).pathname.replace(/\/$/, '') === `/video/${item.id}`;
+      new URL(url).origin === location.origin && workspaceContent(url)?.id === item.id;
     pendingVideo = inPlace ? item : undefined;
     clearTimeout(commentFallbackTimer);
     waitForNativeCommentsUntil = inPlace ? Date.now() + 900 : 0;
@@ -7159,6 +8344,11 @@ function startDouyinWorkspace() {
       cancelScheduledOpen();
       pendingVideo = undefined;
       recommendationOpen = false;
+      if (channel.kind === 'site') {
+        const target = WORKSPACE_SITES.find(({ id }) => `site:${id}` === channel.id);
+        if (target) location.assign(target.home);
+        return;
+      }
       if (channel.kind === 'demo' || channel.kind === 'history') {
         adapter.pause();
         localChannel = channel;
@@ -7206,10 +8396,13 @@ function startDouyinWorkspace() {
       cancelScheduledOpen();
       pendingVideo = undefined;
       localChannel = undefined;
-      runAction(() => adapter.search(query), '暂时无法调起抖音搜索。');
+      runAction(() => adapter.search(query), '暂时无法打开站内搜索。');
     },
     more() {
       if (!localChannel) runAction(() => adapter.more());
+    },
+    refreshFeed() {
+      if (!localChannel) runAction(() => adapter.refreshFeed?.(), 'B 站推荐暂时无法刷新。');
     },
     step(direction) {
       cancelScheduledOpen();
@@ -7219,6 +8412,9 @@ function startDouyinWorkspace() {
     },
     openComments(retry = false) {
       runAction(() => (commentSource || adapter).openComments(retry), '暂时无法打开评论，可以查看原视频页。');
+    },
+    expandContent() {
+      runAction(() => adapter.expandContent?.(), '请打开原网页查看完整内容。');
     },
     expandReplies(comment) {
       runAction(() => (commentSource || adapter).expandComment(comment?.id ?? comment), '暂时无法展开这条回复。');
@@ -7236,7 +8432,7 @@ function startDouyinWorkspace() {
         return {
           ok: false,
           pending: result?.pending,
-          message: result?.message || result?.reason || '抖音暂未确认发送，草稿已保留。',
+          message: result?.message || result?.reason || '原站暂未确认发送，草稿已保留。',
         };
       } catch {
         return { ok: false, message: '暂时无法发送，草稿已保留。' };
@@ -7310,24 +8506,26 @@ function startDouyinWorkspace() {
       commentSource = useInline ? inlineAdapter : matchedOuter ? adapter : undefined;
       const discussion = useInline ? embedded : matchedOuter ? snapshot : {};
       remember(active);
-      const savedAvatars = theme === 'wecom' ? new Map(recent.map(({ id, avatar }) => [id, avatar])) : null;
+      const savedProfiles = USE_PRISTINE_VIEWS || theme === 'wecom' ? new Map(recent.map((item) => [item.id, item])) : null;
       const selectedChannel = localChannel?.id || snapshot.selectedChannel || snapshot.route?.channel;
       const model = {
         ...snapshot,
         theme,
         colorMode,
-        channels: [...(snapshot.channels || []), recentChannel, ...visibleDemos],
+        channels: [...(snapshot.channels || []), ...siteChannels, recentChannel, ...visibleDemos],
         selectedChannel,
         route: isLocal ? { ...snapshot.route, kind: localChannel.kind, channel: selectedChannel } : snapshot.route,
-        items: savedAvatars ? items.map((item) => {
-          const avatar = savedAvatars.get(item.id);
-          return !item.avatar && avatar ? { ...item, avatar } : item;
+        items: savedProfiles ? items.map((item) => {
+          const saved = savedProfiles.get(item.id);
+          if (!saved) return item;
+          return { ...item, avatar: item.avatar || saved.avatar, author: item.author || (site.id === 'zhihu' && saved.author) || '' };
         }) : items,
         active,
         nativePlayerId: snapshot.active?.id,
         comments: discussion.comments || [],
         confirmedReplies: discussion.confirmedReplies || [],
         canLoadMore: !isLocal && snapshot.canLoadMore,
+        canRefreshFeed: !isLocal && snapshot.canRefreshFeed,
         canCompose: Boolean(discussion.canCompose),
         canOpenComments: Boolean(discussion.canOpenComments),
         canRetryComments: Boolean(discussion.canRetryComments),
@@ -7339,11 +8537,15 @@ function startDouyinWorkspace() {
         canRevealComments: Boolean(matchedOuter && (snapshot.commentsOpen || snapshot.commentsState === 'closed')),
         canLogin: !isLocal && (snapshot.nativeLogin || discussion.commentsState === 'login'),
         nativeGate: !isLocal && snapshot.nativeGate ? {
-          message: snapshot.route.kind === 'search' ? '登录抖音后可查看搜索结果。' : '当前内容需要登录抖音。',
+          message: site.id === 'douyin'
+            ? snapshot.route.kind === 'search' ? '登录抖音后可查看搜索结果。' : '当前内容需要登录抖音。'
+            : `登录${site.label}后可查看当前内容。`,
         } : undefined,
         demoMessages: thread && [...thread.messages, ...(Array.isArray(demoReplies[thread.id]) ? demoReplies[thread.id] : [])],
         previewReady: Boolean(matchedOuter && snapshot.nativeDetail && !snapshot.nativeLogin),
-        previewError: matchedOuter && snapshot.nativeLogin ? '抖音打开了登录窗口，可从下方跳回原站登录。' : undefined,
+        previewError: matchedOuter && snapshot.nativeLogin
+          ? site.id === 'douyin' ? '抖音打开了登录窗口，可从下方跳回原站登录。' : `请在${site.label}登录后继续。`
+          : undefined,
         loading: !isLocal && snapshot.loading,
         status,
       };
@@ -7397,17 +8599,27 @@ function startDouyinWorkspace() {
   document.addEventListener('fullscreenchange', onFullscreen);
   document.addEventListener('wheel', onPlayerWheel, { capture: true, passive: false });
   document.addEventListener('keydown', (event) => {
-    if (event.code !== 'KeyW' || !event.altKey || !event.shiftKey || event.repeat || event.isComposing) return;
+    if (!event.altKey || !event.shiftKey || event.repeat || event.isComposing) return;
     const target = event.composedPath()[0];
     if (target instanceof Element && target.closest('input, textarea, [contenteditable]')) return;
+    const mode = event.code === 'KeyW' ? (theme === 'native' || temporaryNative ? lastOfficeTheme : 'native') :
+      USE_PRISTINE_VIEWS ? { Digit1: 'wecom', Digit2: 'feishu' }[event.code] : undefined;
+    if (!mode) return;
     event.preventDefault();
-    setTheme(theme === 'native' || temporaryNative ? lastOfficeTheme : 'native');
+    setTheme(mode);
   });
   window.addEventListener('pageshow', scheduleRender);
   if (theme !== 'native') beginAdapter();
   render();
 }
 
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startDouyinWorkspace, { once: true });
-else startDouyinWorkspace();
+const revealWorkspace = holdWorkspaceStartup();
+function startWorkspace() {
+  // Startup mounts the workspace in this task. Restore visibility before the
+  // adapters measure native controls so login dialogs remain detectable.
+  revealWorkspace?.();
+  startDouyinWorkspace();
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startWorkspace, { once: true });
+else startWorkspace();
 })();

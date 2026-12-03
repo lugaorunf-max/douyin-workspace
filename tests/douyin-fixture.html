@@ -702,19 +702,30 @@
           const query = event.currentTarget.elements.query.value.trim();
           if (query) go(`/search/${encodeURIComponent(query)}`);
         });
-        document.getElementById('douyin-navigation').addEventListener('click', (event) => {
-          const link = event.target.closest('a[href]');
-          if (!link) return;
-          event.preventDefault();
-          go(link.getAttribute('href'));
-        });
+        const navigation = document.getElementById('douyin-navigation');
+        if (variant === 'full-group-navigation') {
+          for (const link of navigation.querySelectorAll('a[href]')) {
+            const target = new URL(link.href);
+            target.searchParams.set('fixture', variant);
+            link.href = target.href;
+          }
+        } else {
+          navigation.addEventListener('click', (event) => {
+            const link = event.target.closest('a[href]');
+            if (!link) return;
+            event.preventDefault();
+            go(link.getAttribute('href'));
+          });
+        }
         window.addEventListener('popstate', render);
         window.addEventListener('keydown', (event) => {
           if (event.key === 'Escape') overlay.querySelector('[data-e2e=close-btn]')?.click();
         });
         window.fixture = {
+          startupOpacity: getComputedStyle(document.documentElement).opacity,
           snapshot: () => ({ category, recommendIndex, paginationBatches, playRequests, submissions: [...submissions] }),
           go,
+          render,
           moveNativeAncestor: (x, y) => {
             overlay.style.transform = `translate(${x}px, ${y}px)`;
           },
@@ -724,7 +735,7 @@
             const root = document.getElementById('root');
             if (root.checkVisibility({ opacityProperty: true, visibilityProperty: true })) render();
           }, 250);
-        } else render();
+        } else if (variant !== 'full-group-navigation' || !flags.has('recommend')) render();
       })();
     </script>
   </body>

@@ -41,6 +41,7 @@
   cursor: default;
 }
 .wecom-rail-avatar img[hidden], .wecom-rail-avatar span[hidden] { display: none; }
+.dw-feishu-profile-icon { display: none; }
 
 .wecom-current-user-name { display: none; }
 
@@ -77,6 +78,7 @@
 .wecom-rail-item.active { background: #c5d1e5; box-shadow: none; }
 .wecom-rail-item.active, .wecom-rail-item.active svg { color: var(--dw-wc-ink); }
 .wecom-rail-item[aria-hidden="true"] { pointer-events: none; cursor: default; }
+.wecom-rail-item[hidden] { display: none; }
 .wecom-rail-item:is([data-rail-key="channels"], [data-glyph="mail"], [data-glyph="docs"], [data-glyph="calendar"], [data-glyph="check"], [data-glyph="meeting"]) svg {
   width: 19px;
   height: 19px;
@@ -129,6 +131,23 @@
 .wecom-list-search form > input[type="search"] { font-size: 14px !important; }
 .wecom-list-body { padding: 1px 4px 4px; }
 .wecom-feed-pagination { padding: 12px; text-align: center; color: var(--wc-text-2); font-size: 12px; }
+.wecom-reading-card { display: grid; gap: 6px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.wecom-reading-summary { color: var(--wc-text-2); font-size: 12px; }
+.wecom-detail-media:has(.wecom-reading-body) { inline-size: min(100%, 760px); }
+.wecom-reading-body {
+  padding: 12px clamp(14px, 2vw, 24px);
+  border-radius: 10px;
+  background: var(--wc-bubble-other);
+  color: var(--wc-text);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.wecom-reading-body > :first-child { margin-block-start: 0; }
+.wecom-reading-body > :last-child { margin-block-end: 0; }
+.wecom-detail-work[data-douyin-reading] .wecom-detail-name { margin: 0 0 5px; }
+.wecom-reading-body img { display: block; max-width: 100%; height: auto; }
+.wecom-reading-body pre, .wecom-reading-body table { max-width: 100%; overflow-x: auto; }
+.wecom-reading-body blockquote { margin: 12px 0; padding-inline-start: 12px; border-inline-start: 2px solid var(--wc-text-2); }
 
 .wecom-conv {
   position: relative;
@@ -277,6 +296,16 @@ html.wecom-im-theme.wecom-dark .wecom-conv.active { background: #244469 !importa
 }
 .wecom-detail-name { display: block; margin-top: 4px; font-size: 12px; color: var(--wc-text-2); }
 .wecom-chat-actions > button[hidden] { display: none; }
+.wecom-chat-refresh[data-douyin-refresh-feed] {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: auto;
+  padding: 0 8px;
+  color: var(--wc-text-2);
+  font-size: 13px;
+  white-space: nowrap;
+}
 .wecom-chat-actions .wecom-comments-jump {
   width: auto;
   padding: 0 8px;

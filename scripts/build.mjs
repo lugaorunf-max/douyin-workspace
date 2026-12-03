@@ -8,6 +8,7 @@ const root = new URL('../', import.meta.url);
 const source = (name) => readFile(new URL(`src/${name}`, root), 'utf8');
 const legacy = process.argv.includes('--legacy');
 const explicitOutput = process.argv.find((arg) => arg.startsWith('--output='))?.slice('--output='.length);
+const siteSources = await Promise.all(['sites.js', 'site-adapter.js', 'bilibili.js', 'zhihu.js'].map(source));
 const [nativeStyles, adapter, content, main, license] = await Promise.all([
   source('native.css'),
   source('douyin.js'),
@@ -34,11 +35,12 @@ if (legacy) {
   const { projects } = await verifyPristineSources(vendor, ['linuxdo-wecom-ui']);
   const { repository, commit } = projects['linuxdo-wecom-ui'];
   const wecomDir = new URL('linuxdo-wecom-ui/', vendor);
-  const [wecomBuilder, wecomSource, messageCard, wecomLayout, wecomView, nativeMedia, frameView, wecomLicense] = await Promise.all([
+  const [wecomBuilder, wecomSource, messageCard, wecomLayout, feishuLayout, wecomView, nativeMedia, frameView, wecomLicense] = await Promise.all([
     import('./pristine-wecom.mjs'),
     readFile(new URL('linuxdo-wecom.user.js', wecomDir), 'utf8'),
     source('pristine/message-card.js'),
     source('pristine/wecom-layout.css'),
+    source('pristine/feishu-layout.css'),
     source('pristine/wecom.js'),
     source('pristine/native-media.js'),
     source('pristine/view.js'),
@@ -48,6 +50,7 @@ if (legacy) {
     await wecomBuilder.preparePristineWecom(wecomSource),
     messageCard,
     `const WE_COM_LAYOUT_CSS = ${JSON.stringify(wecomLayout)};`,
+    `const FEISHU_LAYOUT_CSS = ${JSON.stringify(feishuLayout)};`,
     wecomView,
     nativeMedia,
     frameView,
@@ -60,16 +63,16 @@ if (legacy) {
 
 const themeLabels = legacy
   ? { wecom: '企微式', feishu: '飞书式', dingtalk: '钉钉式', library: '资料库', native: '抖音原版' }
-  : { wecom: '企微式', native: '抖音原版' };
+  : { wecom: '企微式', feishu: '飞书式', native: '抖音原版' };
 
 const metadata = `// ==UserScript==
 // @name         抖音内容工作台
 // @namespace    douyin-content-workspace
-// @version      ${legacy ? '1.2.0' : '2.2.26'}
-// @description  在企微式会话和抖音原版间切换，保留原生播放和评论。
-// @match        https://www.douyin.com/*
+// @version      ${legacy ? '1.2.0' : '2.4.5'}
+// @description  ${legacy ? '在企微式会话和抖音原版间切换，保留原生播放和评论。' : '在会话工作台浏览抖音、B 站和知乎，使用原生播放和评论。'}
+// @match        https://www.douyin.com/*${legacy ? '' : '\n// @match        https://www.bilibili.com/*\n// @match        https://search.bilibili.com/*\n// @match        https://www.zhihu.com/*\n// @match        https://zhuanlan.zhihu.com/*'}
 // @noframes
-// @run-at       document-idle
+// @run-at       ${legacy ? 'document-idle' : 'document-start'}
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_registerMenuCommand
@@ -89,6 +92,7 @@ const bundle = [
   `const NATIVE_CSS = ${JSON.stringify(nativeStyles)};`,
   adapter.trim(),
   content.trim(),
+  ...siteSources.map((entry) => entry.trim()),
   ...interfaceSources,
   main.trim(),
   '})();',

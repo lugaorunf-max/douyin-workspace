@@ -1,5 +1,35 @@
 // The host remains in charge of loading, navigation, playback, and submitting comments.
 // This adapter only reads or operates the ordinary controls exposed in the current page.
+function videoIdentity(url) {
+  if (!url) return null;
+  const detailId = url.searchParams.get("modal_id");
+  const match = url.pathname.match(/\/(video|note|slides)\/(\d+)(?:\/|$)/);
+  if (match) return { id: match[2], kind: match[1] === "video" ? "video" : "image" };
+  if (detailId && /^\d+$/.test(detailId)) return { id: detailId, kind: "" };
+  return null;
+}
+
+function douyinRoute(url) {
+  if (!url) return { kind: "other", channel: "", query: "", detailId: "" };
+  const path = url.pathname;
+  const detailId = videoIdentity(url)?.id || "";
+  const searchMatch = path.match(/^\/(?:root\/)?search\/(.*)/);
+  if (searchMatch) {
+    let query = searchMatch[1];
+    try { query = decodeURIComponent(query); } catch { /* browser URL contains literal percent characters */ }
+    return { kind: "search", channel: "search", query, detailId };
+  }
+  if (path === "/" && url.searchParams.has("recommend")) {
+    return { kind: "recommend", channel: "recommend", query: "", detailId };
+  }
+  if (path.startsWith("/jingxuan") || path === "/") {
+    const subpath = path.replace(/^\/jingxuan\/?/, "").replace(/\/$/, "");
+    return { kind: "curated", channel: subpath ? "curated:" + subpath : "curated", query: "", detailId };
+  }
+  if (detailId) return { kind: "detail", channel: "curated", query: "", detailId };
+  return { kind: "other", channel: "", query: "", detailId: "" };
+}
+
 function createDouyinAdapter(onChange, page = window) {
   const { document, location, history, HTMLInputElement, HTMLTextAreaElement } = page;
   const workOrigin = "https://www.douyin.com";
@@ -175,15 +205,6 @@ function createDouyinAdapter(onChange, page = window) {
     }
   }
 
-  function videoIdentity(url) {
-    if (!url) return null;
-    const detailId = url.searchParams.get("modal_id");
-    const match = url.pathname.match(/\/(video|note|slides)\/(\d+)(?:\/|$)/);
-    if (match) return { id: match[2], kind: match[1] === "video" ? "video" : "image" };
-    if (detailId && /^\d+$/.test(detailId)) return { id: detailId, kind: "" };
-    return null;
-  }
-
   function mediaUrl(root) {
     const link = root.matches?.('[href]') ? root : query(root, [
       '.jingxuanVideoCard[href]', 'a[href*="/video/"]', 'a[href*="/note/"]',
@@ -226,25 +247,12 @@ function createDouyinAdapter(onChange, page = window) {
 
   function routes() {
     const url = address();
-    if (!url) return { kind: "other", channel: "", query: "", detailId: "" };
-    const path = url.pathname;
-    const detailId = videoIdentity(url)?.id || "";
-    const searchMatch = path.match(/^\/(?:root\/)?search\/(.*)/);
-    if (searchMatch) {
-      let queryText = searchMatch[1];
-      try { queryText = decodeURIComponent(queryText); } catch { /* browser URL contains literal percent characters */ }
-      return { kind: "search", channel: "search", query: queryText, detailId };
+    const route = douyinRoute(url);
+    if (route.kind === "curated") {
+      const mapped = [...channelsById.values()].find((channel) => channel.href === url.pathname);
+      if (mapped) route.channel = mapped.id;
     }
-    if (path === "/" && url.searchParams.has("recommend")) {
-      return { kind: "recommend", channel: "recommend", query: "", detailId };
-    }
-    if (path.startsWith("/jingxuan") || path === "/") {
-      const subpath = path.replace(/^\/jingxuan\/?/, "").replace(/\/$/, "");
-      const mapped = [...channelsById.values()].find((channel) => channel.href === path);
-      return { kind: "curated", channel: mapped?.id || (subpath && subpath !== "/" ? "curated:" + subpath : "curated"), query: "", detailId };
-    }
-    if (detailId) return { kind: "detail", channel: "curated", query: "", detailId };
-    return { kind: "other", channel: "", query: "", detailId: "" };
+    return route;
   }
 
   function safeClick(node) {
@@ -772,7 +780,7 @@ function createDouyinAdapter(onChange, page = window) {
       (route.kind === "other" || Date.now() - feedEnteredAt > 6500));
     return {
       route, channels, items, active, comments, nativePageReady, accountAvatar: accountAvatar(),
-      compatible: route.kind !== "other" && (!nativePageReady || rendered || (USE_PRISTINE_VIEWS && Boolean(route.detailId))),
+      compatible: route.kind !== "other" && (USE_PRISTINE_VIEWS || !nativePageReady || rendered),
       nativeDetail: opening && Boolean(player),
       mediaKind: opening ? active?.kind || (video ? "video" : "image") : "",
       canLoadMore: Boolean(listScroll && (route.kind === "curated" || route.kind === "search") && !ended && !searchLogin),

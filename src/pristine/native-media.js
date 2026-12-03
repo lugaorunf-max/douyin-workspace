@@ -38,7 +38,37 @@ const INLINE_DOUYIN_CSS = `
 
 const INLINE_LOADING_TIMEOUT = 12000;
 
-function createInlineDouyinMedia(onChange) {
+const INLINE_BILIBILI_CSS = `
+  html[data-dw-inline-page],
+  html[data-dw-inline-page] > body[data-dw-inline-path] { overflow: hidden !important; }
+  /* Keep the site's player anchor visible when its document scrolls to load comments. */
+  html[data-dw-inline-page] #playerWrap[data-dw-inline-path] {
+    position: fixed !important; inset: 0 !important;
+    width: 100% !important; height: 100% !important;
+    min-width: 0 !important; max-width: none !important; margin: 0 !important;
+  }
+  html[data-dw-inline-page] [data-dw-native-comments] { visibility: visible !important; }
+  html[data-dw-inline-page] [data-dw-inline-player] :is(.bpx-player-container, .bpx-player-primary-area, .bpx-player-video-area, .bpx-player-video-perch, .bpx-player-video-wrap) {
+    width: 100% !important; height: 100% !important; min-width: 0 !important; min-height: 0 !important;
+    max-width: none !important; max-height: none !important; margin: 0 !important;
+  }
+  html[data-dw-inline-page] [data-dw-inline-player] .bpx-player-container[data-screen="mini"] {
+    position: absolute !important; inset: 0 !important; transform: none !important;
+    border-radius: 0 !important; box-shadow: none !important;
+  }
+  html[data-dw-inline-page] [data-dw-inline-player] .bpx-player-container[data-screen="mini"] .bpx-player-control-wrap {
+    display: block !important; position: absolute !important; inset: auto 0 0 !important;
+  }
+  html[data-dw-inline-page] [data-dw-inline-player] .bpx-player-container[data-screen="mini"]:is(:hover, :focus-within) .bpx-player-control-bottom {
+    transform: none !important; opacity: 1 !important; visibility: visible !important; pointer-events: auto !important;
+  }
+  html[data-dw-inline-page] [data-dw-inline-player] :is(video, bwp-video) { object-fit: contain !important; }
+  html[data-dw-inline-page] [data-dw-inline-player] :is(.bpx-player-sending-area, .bpx-player-top-wrap, .bpx-player-extra-area, .bpx-player-mini-warp) {
+    display: none !important;
+  }
+`;
+
+function createInlineWorkspaceMedia(onChange) {
   let mounted;
   let saved;
 
@@ -91,6 +121,7 @@ function createInlineDouyinMedia(onChange) {
     entry.status.style.display = 'grid';
     entry.message.textContent = '播放器暂未就绪';
     entry.retry.hidden = false;
+    if (entry.original) entry.original.hidden = false;
   }
 
   function load(entry) {
@@ -104,6 +135,7 @@ function createInlineDouyinMedia(onChange) {
     entry.unavailable = false;
     entry.message.textContent = '正在加载抖音播放器…';
     entry.retry.hidden = true;
+    if (entry.original) entry.original.hidden = true;
     entry.status.style.display = 'grid';
     clearTimeout(entry.loadingTimer);
     clearTimeout(entry.documentTimer);
@@ -120,8 +152,9 @@ function createInlineDouyinMedia(onChange) {
   }
 
   function connectDocument(entry, doc) {
-    if (mounted !== entry || doc === entry.previousDocument || !doc?.head || !doc.body ||
-        doc.location?.pathname.replace(/\/$/, '') !== `/video/${entry.id}`) return false;
+    if (mounted !== entry || doc === entry.previousDocument || !doc?.head || !doc.body) return false;
+    const work = workspaceContent(doc.location?.href);
+    if (work?.id !== entry.id || doc.location.origin !== location.origin) return false;
     clearTimeout(entry.documentTimer);
     if (entry.document === doc) return true;
     entry.previousDocument = undefined;
@@ -134,7 +167,10 @@ function createInlineDouyinMedia(onChange) {
   function prepareDocument(entry, doc) {
     entry.stopDocument?.();
     const style = doc.createElement('style');
-    style.textContent = INLINE_DOUYIN_CSS;
+    const bili = entry.site.id === 'bilibili';
+    const nativePlayerSelector = bili ? '#bilibili-player,#bofqi,.bpx-player-container' :
+      '.basePlayerContainer, .xgplayer, .douyin-player, [data-e2e="player-container"]';
+    style.textContent = INLINE_DOUYIN_CSS + (bili ? INLINE_BILIBILI_CSS : '');
     let path = [];
     let player;
     let fullscreenButton;
@@ -144,7 +180,8 @@ function createInlineDouyinMedia(onChange) {
 
     function syncFullscreenButton() {
       if (!player || player.matches('video')) return;
-      const native = player.querySelector('.xgplayer-fullscreen, xg-fullscreen, [data-e2e="video-player-fullscreen"], button[aria-label="全屏"]:not([data-dw-inline-fullscreen-button])');
+      const native = player.querySelector(bili ? '.bpx-player-ctrl-full,.bilibili-player-video-btn-fullscreen' :
+        '.xgplayer-fullscreen, xg-fullscreen, [data-e2e="video-player-fullscreen"], button[aria-label="全屏"]:not([data-dw-inline-fullscreen-button])');
       const area = player.getBoundingClientRect();
       const bounds = native?.getBoundingClientRect();
       const x = bounds && bounds.left + bounds.width / 2;
@@ -190,8 +227,8 @@ function createInlineDouyinMedia(onChange) {
         `.sliderVideo.video_${entry.id}, [data-e2e="video-detail"][data-aweme-id="${entry.id}"]`,
       ) : null;
       const active = item || doc.querySelector('[data-e2e="feed-active-video"], .swiper-slide-active');
-      const scope = active || doc;
-      const candidates = [...scope.querySelectorAll(active ? 'video' :
+      const scope = (bili && doc.querySelector(nativePlayerSelector)) || active || doc;
+      const candidates = [...scope.querySelectorAll(active || bili ? 'video' :
         '.basePlayerContainer video, .xgplayer video, .douyin-player video, [data-e2e="player-container"] video, video[controls]')].filter((video) => {
         const owner = video.closest('[data-aweme-id], [data-video-id], .sliderVideo');
         const ownerId = owner?.dataset.awemeId || owner?.dataset.videoId ||
@@ -206,7 +243,8 @@ function createInlineDouyinMedia(onChange) {
         fail(entry);
         return;
       }
-      const current = video.closest('.basePlayerContainer, .xgplayer, .douyin-player, [data-e2e="player-container"]') || video;
+      const current = (bili && doc.querySelector('#bilibili-player,#bofqi')) ||
+        video.closest(nativePlayerSelector) || video;
       if (current !== player) {
         for (const node of path) node.removeAttribute('data-dw-inline-path');
         player?.removeAttribute('data-dw-inline-player');
@@ -244,7 +282,8 @@ function createInlineDouyinMedia(onChange) {
     }
 
     const observer = new MutationObserver(schedule);
-    observer.observe(doc, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-e2e', 'src', 'class', 'hidden'] });
+    const layoutAttributes = bili ? ['data-e2e', 'src', 'class', 'hidden', 'data-screen'] : ['data-e2e', 'src', 'class', 'hidden'];
+    observer.observe(doc, { childList: true, subtree: true, attributes: true, attributeFilter: layoutAttributes });
     listen(doc.defaultView, 'resize', schedule);
     listen(doc, 'fullscreenchange', schedule);
     listen(doc, 'loadeddata', schedule, { capture: true });
@@ -282,11 +321,12 @@ function createInlineDouyinMedia(onChange) {
     }
     unmount();
     const url = new URL(item.url, location.origin);
-    if (url.origin !== location.origin || !/^\/video\/\d+\/?$/.test(url.pathname)) return true;
+    const site = workspaceSite(url);
+    if (!site || url.origin !== location.origin || workspaceContent(url.href)?.id !== item.id) return true;
     const doc = slot.ownerDocument;
     const frame = doc.createElement('iframe');
     frame.dataset.dwInlineDouyin = item.id;
-    frame.title = '抖音原生播放器';
+    frame.title = `${site.label}原生播放器`;
     frame.allow = 'autoplay; fullscreen';
     frame.allowFullscreen = true;
     frame.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0';
@@ -298,8 +338,16 @@ function createInlineDouyinMedia(onChange) {
     retry.type = 'button';
     retry.textContent = '重试播放';
     status.append(message, retry);
+    let original;
+    if (site.id === 'bilibili') {
+      original = doc.createElement('a');
+      original.href = url.href;
+      original.target = '_top';
+      original.textContent = '打开 B 站原页';
+      status.append(original);
+    }
     const playback = saved?.id === item.id ? (saved.source === background && background ? snapshot(background) : saved.playback) : undefined;
-    const entry = { id: item.id, url: url.href, slot, frame, status, message, retry, abort: new AbortController(), restore: playback };
+    const entry = { id: item.id, site, url: url.href, slot, frame, status, message, retry, original, abort: new AbortController(), restore: playback };
     entry.pauseBackground = (event) => {
       entry.backgroundWasPlaying = true;
       event.currentTarget.pause();
@@ -328,7 +376,7 @@ function createInlineDouyinMedia(onChange) {
     }
     if (!mounted.document?.defaultView) return null;
     if (!mounted.comments) {
-      mounted.comments = createDouyinAdapter(onChange, mounted.document.defaultView);
+      mounted.comments = createWorkspaceAdapter(mounted.site, onChange, mounted.document.defaultView);
       mounted.comments.start();
     }
     return mounted.comments;

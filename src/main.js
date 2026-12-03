@@ -1,11 +1,59 @@
-function startDouyinWorkspace() {
-  if (location.hostname !== 'www.douyin.com' || window.top !== window.self) return;
+const WORKSPACE_SETTING_PREFIX = 'douyin-content-workspace.v1.';
 
-  const themeLabels = WORKSPACE_THEME_LABELS;
+function readWorkspaceSetting(key, fallback) {
+  try {
+    if (typeof GM_getValue === 'function') return GM_getValue(WORKSPACE_SETTING_PREFIX + key, fallback);
+    const value = localStorage.getItem(WORKSPACE_SETTING_PREFIX + key);
+    return value === null ? fallback : JSON.parse(value);
+  } catch {
+    return fallback;
+  }
+}
+
+function holdWorkspaceStartup() {
+  if (!USE_PRISTINE_VIEWS || window.top !== window.self) return;
+  const site = workspaceSite()?.id;
+  const supported = site === 'douyin' ? douyinRoute(new URL(location.href)).kind !== 'other'
+    : site === 'bilibili' ? bilibiliRoute(location).kind !== 'other'
+    : site === 'zhihu' && (workspaceContent(location.href) ||
+      (location.hostname === 'www.zhihu.com' && /^\/(?:hot\/?|search\/?)?$/.test(location.pathname)));
+  if (!supported || readWorkspaceSetting('theme', 'wecom') === 'native') return;
+
+  let root;
+  let opacity;
+  let priority;
+  const observer = new MutationObserver(attach);
+  const timeout = setTimeout(reveal, 12000);
+  function attach() {
+    root = document.documentElement;
+    if (!root) return;
+    opacity = root.style.getPropertyValue('opacity');
+    priority = root.style.getPropertyPriority('opacity');
+    root.style.setProperty('opacity', '0', 'important');
+    observer.disconnect();
+  }
+  function reveal() {
+    clearTimeout(timeout);
+    observer.disconnect();
+    if (root?.style.getPropertyValue('opacity') === '0' && root.style.getPropertyPriority('opacity') === 'important') {
+      root.style.setProperty('opacity', opacity, priority);
+    }
+  }
+  if (document.documentElement) attach();
+  else observer.observe(document, { childList: true });
+  return reveal;
+}
+
+function startDouyinWorkspace() {
+  const site = workspaceSite();
+  if (!site || window.top !== window.self || (!USE_PRISTINE_VIEWS && site.id !== 'douyin')) return;
+  const siteChannels = USE_PRISTINE_VIEWS ? WORKSPACE_SITES.filter(({ id }) => id !== site.id)
+    .map(({ id, label, home }) => ({ id: `site:${id}`, kind: 'site', label, href: home })) : [];
+
+  const themeLabels = site.id === 'douyin' ? WORKSPACE_THEME_LABELS : { ...WORKSPACE_THEME_LABELS, native: `${site.label}原版` };
   const themes = new Set(Object.keys(themeLabels));
   const colorModes = new Set(['system', 'light', 'dark']);
   const root = document.documentElement;
-  const settingPrefix = 'douyin-content-workspace.v1.';
   const recentChannel = { id: 'local:recent', kind: 'history', label: '浏览记录', preview: '回看最近打开的内容' };
   const demos = [
     {
@@ -25,35 +73,25 @@ function startDouyinWorkspace() {
     },
   ];
 
-  function readSetting(key, fallback) {
-    try {
-      if (typeof GM_getValue === 'function') return GM_getValue(settingPrefix + key, fallback);
-      const value = localStorage.getItem(settingPrefix + key);
-      return value === null ? fallback : JSON.parse(value);
-    } catch {
-      return fallback;
-    }
-  }
-
   function writeSetting(key, value) {
     try {
-      if (typeof GM_setValue === 'function') GM_setValue(settingPrefix + key, value);
-      else localStorage.setItem(settingPrefix + key, JSON.stringify(value));
+      if (typeof GM_setValue === 'function') GM_setValue(WORKSPACE_SETTING_PREFIX + key, value);
+      else localStorage.setItem(WORKSPACE_SETTING_PREFIX + key, JSON.stringify(value));
     } catch {
       // The current tab can still use preferences when persistent storage is unavailable.
     }
   }
 
   function readArray(key) {
-    const value = readSetting(key, []);
+    const value = readWorkspaceSetting(key, []);
     return Array.isArray(value) ? value : [];
   }
 
-  const savedTheme = readSetting('theme', 'wecom');
-  const savedColorMode = readSetting('color', 'system');
+  const savedTheme = readWorkspaceSetting('theme', 'wecom');
+  const savedColorMode = readWorkspaceSetting('color', 'system');
   let theme = themes.has(savedTheme) ? savedTheme : 'wecom';
   let colorMode = colorModes.has(savedColorMode) ? savedColorMode : 'system';
-  const savedOfficeTheme = readSetting('officeTheme', 'wecom');
+  const savedOfficeTheme = readWorkspaceSetting('officeTheme', 'wecom');
   let lastOfficeTheme = theme !== 'native' ? theme : savedOfficeTheme;
   if (!themes.has(lastOfficeTheme) || lastOfficeTheme === 'native') lastOfficeTheme = 'wecom';
   if (theme !== savedTheme) writeSetting('theme', theme);
@@ -85,22 +123,19 @@ function startDouyinWorkspace() {
   let commentFallbackTimer;
   let adapterRunning = false;
   let failed = false;
-  let recent = readArray('recent').filter((item) => item && item.id && workUrl(item.url));
+  const recentKey = site.id === 'douyin' ? 'recent' : `recent:${site.id}`;
+  let recent = readArray(recentKey).filter((item) => item && item.id && workUrl(item.url));
   const readDemos = new Set(readArray('readDemos'));
-  const storedDemoReplies = readSetting('demoReplies', {});
+  const storedDemoReplies = readWorkspaceSetting('demoReplies', {});
   const demoReplies = storedDemoReplies && typeof storedDemoReplies === 'object' ? storedDemoReplies : {};
 
-  const adapter = createDouyinAdapter(scheduleRender);
+  const adapter = createWorkspaceAdapter(site, scheduleRender);
   const readAdapter = USE_PRISTINE_VIEWS ? adapter.getSnapshot : adapter.read;
 
   function workUrl(candidate) {
     if (!candidate || typeof candidate !== 'string') return '';
-    try {
-      const url = new URL(candidate, location.origin);
-      return url.origin === location.origin ? url.href : '';
-    } catch {
-      return '';
-    }
+    const url = workspaceSiteURL(candidate, location.origin);
+    return url && site.hosts.includes(url.hostname) ? url.href : '';
   }
 
   function remember(item) {
@@ -109,10 +144,12 @@ function startDouyinWorkspace() {
     const previous = recent.find((entry) => entry.id === item.id);
     const time = item.time || previous?.time || '';
     const avatar = item.avatar || previous?.avatar || '';
-    if (recent[0] === previous && previous?.title === item.title && (previous.time || '') === time && (previous.avatar || '') === avatar) return;
-    const { id, title, author, cover, duration, kind } = item;
+    const author = item.author || previous?.author || '';
+    if (recent[0] === previous && previous?.title === item.title && (previous.time || '') === time &&
+        (previous.avatar || '') === avatar && (previous.author || '') === author) return;
+    const { id, title, cover, duration, kind } = item;
     recent = [{ id, title, author, avatar, cover, duration, kind, time, url }, ...recent.filter((entry) => entry.id !== id)].slice(0, 80);
-    writeSetting('recent', recent);
+    writeSetting(recentKey, recent);
   }
 
   function notify(message) {
@@ -164,7 +201,7 @@ function startDouyinWorkspace() {
   }
 
   function setCompactPlayer(player) {
-    const compact = USE_PRISTINE_VIEWS && theme === 'wecom' &&
+    const compact = usesMessageCards() &&
       lastModel.mediaKind !== 'image' && (player.matches('video') || Boolean(player.querySelector('video')));
     if (!compact) {
       clearCompactPlayer();
@@ -329,7 +366,7 @@ function startDouyinWorkspace() {
   }
 
   function usesMessageCards() {
-    return USE_PRISTINE_VIEWS && theme === 'wecom';
+    return USE_PRISTINE_VIEWS && theme !== 'native';
   }
 
   function getMarkedVideo() {
@@ -385,10 +422,12 @@ function startDouyinWorkspace() {
   function originalComments() {
     const target = workUrl(lastModel?.active?.url || adapter.commentPage?.());
     if (!target) return notify('暂时找不到这条内容的原站详情。');
-    if (new URL(target).pathname === location.pathname && !location.search) {
+    if (new URL(target).origin === location.origin && new URL(target).pathname === location.pathname && (site.id !== 'douyin' || !location.search)) {
       temporaryNative = true;
       showNative(true, '返回内容工作台');
-      document.querySelector('[data-e2e="comment-list"], #comment-input-container')?.scrollIntoView({ block: 'start' });
+      if (site.id === 'douyin') {
+        document.querySelector('[data-e2e="comment-list"], #comment-input-container')?.scrollIntoView({ block: 'start' });
+      } else adapter.revealComments?.();
       return;
     }
     location.assign(target);
@@ -420,7 +459,7 @@ function startDouyinWorkspace() {
     }
     const url = workUrl(item.url);
     const inPlace = USE_PRISTINE_VIEWS && item.kind === 'video' && url &&
-      new URL(url).pathname.replace(/\/$/, '') === `/video/${item.id}`;
+      new URL(url).origin === location.origin && workspaceContent(url)?.id === item.id;
     pendingVideo = inPlace ? item : undefined;
     clearTimeout(commentFallbackTimer);
     waitForNativeCommentsUntil = inPlace ? Date.now() + 900 : 0;
@@ -439,6 +478,11 @@ function startDouyinWorkspace() {
       cancelScheduledOpen();
       pendingVideo = undefined;
       recommendationOpen = false;
+      if (channel.kind === 'site') {
+        const target = WORKSPACE_SITES.find(({ id }) => `site:${id}` === channel.id);
+        if (target) location.assign(target.home);
+        return;
+      }
       if (channel.kind === 'demo' || channel.kind === 'history') {
         adapter.pause();
         localChannel = channel;
@@ -486,10 +530,13 @@ function startDouyinWorkspace() {
       cancelScheduledOpen();
       pendingVideo = undefined;
       localChannel = undefined;
-      runAction(() => adapter.search(query), '暂时无法调起抖音搜索。');
+      runAction(() => adapter.search(query), '暂时无法打开站内搜索。');
     },
     more() {
       if (!localChannel) runAction(() => adapter.more());
+    },
+    refreshFeed() {
+      if (!localChannel) runAction(() => adapter.refreshFeed?.(), 'B 站推荐暂时无法刷新。');
     },
     step(direction) {
       cancelScheduledOpen();
@@ -499,6 +546,9 @@ function startDouyinWorkspace() {
     },
     openComments(retry = false) {
       runAction(() => (commentSource || adapter).openComments(retry), '暂时无法打开评论，可以查看原视频页。');
+    },
+    expandContent() {
+      runAction(() => adapter.expandContent?.(), '请打开原网页查看完整内容。');
     },
     expandReplies(comment) {
       runAction(() => (commentSource || adapter).expandComment(comment?.id ?? comment), '暂时无法展开这条回复。');
@@ -516,7 +566,7 @@ function startDouyinWorkspace() {
         return {
           ok: false,
           pending: result?.pending,
-          message: result?.message || result?.reason || '抖音暂未确认发送，草稿已保留。',
+          message: result?.message || result?.reason || '原站暂未确认发送，草稿已保留。',
         };
       } catch {
         return { ok: false, message: '暂时无法发送，草稿已保留。' };
@@ -590,24 +640,26 @@ function startDouyinWorkspace() {
       commentSource = useInline ? inlineAdapter : matchedOuter ? adapter : undefined;
       const discussion = useInline ? embedded : matchedOuter ? snapshot : {};
       remember(active);
-      const savedAvatars = theme === 'wecom' ? new Map(recent.map(({ id, avatar }) => [id, avatar])) : null;
+      const savedProfiles = USE_PRISTINE_VIEWS || theme === 'wecom' ? new Map(recent.map((item) => [item.id, item])) : null;
       const selectedChannel = localChannel?.id || snapshot.selectedChannel || snapshot.route?.channel;
       const model = {
         ...snapshot,
         theme,
         colorMode,
-        channels: [...(snapshot.channels || []), recentChannel, ...visibleDemos],
+        channels: [...(snapshot.channels || []), ...siteChannels, recentChannel, ...visibleDemos],
         selectedChannel,
         route: isLocal ? { ...snapshot.route, kind: localChannel.kind, channel: selectedChannel } : snapshot.route,
-        items: savedAvatars ? items.map((item) => {
-          const avatar = savedAvatars.get(item.id);
-          return !item.avatar && avatar ? { ...item, avatar } : item;
+        items: savedProfiles ? items.map((item) => {
+          const saved = savedProfiles.get(item.id);
+          if (!saved) return item;
+          return { ...item, avatar: item.avatar || saved.avatar, author: item.author || (site.id === 'zhihu' && saved.author) || '' };
         }) : items,
         active,
         nativePlayerId: snapshot.active?.id,
         comments: discussion.comments || [],
         confirmedReplies: discussion.confirmedReplies || [],
         canLoadMore: !isLocal && snapshot.canLoadMore,
+        canRefreshFeed: !isLocal && snapshot.canRefreshFeed,
         canCompose: Boolean(discussion.canCompose),
         canOpenComments: Boolean(discussion.canOpenComments),
         canRetryComments: Boolean(discussion.canRetryComments),
@@ -619,11 +671,15 @@ function startDouyinWorkspace() {
         canRevealComments: Boolean(matchedOuter && (snapshot.commentsOpen || snapshot.commentsState === 'closed')),
         canLogin: !isLocal && (snapshot.nativeLogin || discussion.commentsState === 'login'),
         nativeGate: !isLocal && snapshot.nativeGate ? {
-          message: snapshot.route.kind === 'search' ? '登录抖音后可查看搜索结果。' : '当前内容需要登录抖音。',
+          message: site.id === 'douyin'
+            ? snapshot.route.kind === 'search' ? '登录抖音后可查看搜索结果。' : '当前内容需要登录抖音。'
+            : `登录${site.label}后可查看当前内容。`,
         } : undefined,
         demoMessages: thread && [...thread.messages, ...(Array.isArray(demoReplies[thread.id]) ? demoReplies[thread.id] : [])],
         previewReady: Boolean(matchedOuter && snapshot.nativeDetail && !snapshot.nativeLogin),
-        previewError: matchedOuter && snapshot.nativeLogin ? '抖音打开了登录窗口，可从下方跳回原站登录。' : undefined,
+        previewError: matchedOuter && snapshot.nativeLogin
+          ? site.id === 'douyin' ? '抖音打开了登录窗口，可从下方跳回原站登录。' : `请在${site.label}登录后继续。`
+          : undefined,
         loading: !isLocal && snapshot.loading,
         status,
       };
@@ -677,16 +733,26 @@ function startDouyinWorkspace() {
   document.addEventListener('fullscreenchange', onFullscreen);
   document.addEventListener('wheel', onPlayerWheel, { capture: true, passive: false });
   document.addEventListener('keydown', (event) => {
-    if (event.code !== 'KeyW' || !event.altKey || !event.shiftKey || event.repeat || event.isComposing) return;
+    if (!event.altKey || !event.shiftKey || event.repeat || event.isComposing) return;
     const target = event.composedPath()[0];
     if (target instanceof Element && target.closest('input, textarea, [contenteditable]')) return;
+    const mode = event.code === 'KeyW' ? (theme === 'native' || temporaryNative ? lastOfficeTheme : 'native') :
+      USE_PRISTINE_VIEWS ? { Digit1: 'wecom', Digit2: 'feishu' }[event.code] : undefined;
+    if (!mode) return;
     event.preventDefault();
-    setTheme(theme === 'native' || temporaryNative ? lastOfficeTheme : 'native');
+    setTheme(mode);
   });
   window.addEventListener('pageshow', scheduleRender);
   if (theme !== 'native') beginAdapter();
   render();
 }
 
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startDouyinWorkspace, { once: true });
-else startDouyinWorkspace();
+const revealWorkspace = holdWorkspaceStartup();
+function startWorkspace() {
+  // Startup mounts the workspace in this task. Restore visibility before the
+  // adapters measure native controls so login dialogs remain detectable.
+  revealWorkspace?.();
+  startDouyinWorkspace();
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startWorkspace, { once: true });
+else startWorkspace();

@@ -8,7 +8,7 @@ function createPristineWorkspaceView(actions) {
   let mediaFrame = 0;
   let observedMedia;
   const observer = new ResizeObserver(schedulePosition);
-  const inlineMedia = createInlineDouyinMedia(actions.mediaChanged);
+  const inlineMedia = createInlineWorkspaceMedia(actions.mediaChanged);
 
   function schedulePosition() {
     if (mediaFrame) return;
@@ -24,8 +24,6 @@ function createPristineWorkspaceView(actions) {
 
   function openSurface() {
     const frame = document.createElement('iframe');
-    frame.dataset.dwSourceView = 'wecom';
-    frame.title = '企微式会话视图';
     frame.allow = 'autoplay; fullscreen';
     frame.allowFullscreen = true;
     frame.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:auto';
@@ -36,7 +34,7 @@ function createPristineWorkspaceView(actions) {
       doc.open();
       doc.write('<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"></head><body></body></html>');
       doc.close();
-      view = createPristineWecom(doc, actions);
+      view = createPristineChat(doc, actions);
     } catch (error) {
       frame.remove();
       throw error;
@@ -46,12 +44,16 @@ function createPristineWorkspaceView(actions) {
     doc.addEventListener('click', schedulePosition, { passive: true });
     doc.addEventListener('transitionend', schedulePosition);
     doc.addEventListener('keydown', (event) => {
-    }, { capture: true });
-    doc.addEventListener('keydown', (event) => {
+      if (model?.theme === 'feishu' && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey &&
+          !event.repeat && !event.isComposing && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        view.focusSearch();
+        return;
+      }
       if (!event.altKey || !event.shiftKey || event.repeat || event.isComposing) return;
       const target = event.target;
       if (target?.closest?.('input,textarea,[contenteditable]')) return;
-      const mode = { KeyW: 'native', Digit1: 'wecom' }[event.code];
+      const mode = { KeyW: 'native', Digit1: 'wecom', Digit2: 'feishu' }[event.code];
       if (!mode) return;
       event.preventDefault();
       actions.theme(mode);
@@ -72,6 +74,10 @@ function createPristineWorkspaceView(actions) {
     setVisible(true);
     if (host.dataset.theme !== model.theme) host.dataset.theme = model.theme;
     surface ||= openSurface();
+    if (surface.frame.dataset.dwSourceView !== model.theme) {
+      surface.frame.dataset.dwSourceView = model.theme;
+      surface.frame.title = `${WORKSPACE_THEME_LABELS[model.theme]}会话视图`;
+    }
     surface.view.update(model);
 
     const media = surface.view.getMediaElement();
